@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Font Search</title>
+<style>
+  :root {
+    --bg: #fafaf8; --panel: #ffffff; --ink: #1c1c1a; --quiet: #6d6d68; --line: #e4e3de;
+    --chip: #f0efea; --accent: #3b5bdb; --accent-soft: #e7ecfd; --danger: #c92a2a;
+    --radius: 10px; --ui: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #141413; --panel: #1d1d1b; --ink: #ecebe6; --quiet: #9a9993; --line: #2f2f2c;
+            --chip: #2a2a27; --accent: #8ea4ff; --accent-soft: #263055; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 var(--ui); }
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line);
+           padding: 16px 24px 12px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  h1 { font-size: 15px; margin: 0 16px 0 0; font-weight: 650; letter-spacing: -0.01em; }
+  #q { flex: 1 1 380px; font: inherit; font-size: 16px; padding: 10px 14px; border-radius: var(--radius);
+       border: 1px solid var(--line); background: var(--panel); color: var(--ink); outline: none; }
+  #q:focus { border-color: var(--accent); }
+  button, .toggle { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+           border-radius: 8px; padding: 7px 12px; cursor: pointer; }
+  button:hover { border-color: var(--quiet); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: white; }
+  .toggle { display: inline-flex; gap: 6px; align-items: center; padding: 5px 10px; user-select: none; }
+  .toggle input { margin: 0; }
+  .controls { margin-top: 10px; color: var(--quiet); }
+  #preview { flex: 1 1 260px; font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line);
+             background: var(--panel); color: var(--ink); }
+  #size { width: 110px; }
+  #summary { margin-top: 10px; color: var(--quiet); min-height: 22px; }
+  .chip { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--chip); color: var(--ink);
+          font-size: 12px; margin: 2px 4px 2px 0; white-space: nowrap; }
+  .chip.hit { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .chip.not { text-decoration: line-through; color: var(--danger); }
+  main { padding: 20px 24px 60px; }
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px 12px;
+          cursor: pointer; display: flex; flex-direction: column; gap: 8px; min-height: 170px; }
+  .card:hover { border-color: var(--quiet); }
+  .card .sample { font-size: var(--size, 40px); line-height: 1.15; overflow: hidden; text-overflow: ellipsis;
+                  white-space: nowrap; min-height: 1.2em; color: var(--ink); }
+  .card .name { font-weight: 600; }
+  .card .meta { color: var(--quiet); font-size: 12px; }
+  .card .desc { color: var(--quiet); font-size: 12.5px; display: -webkit-box; -webkit-line-clamp: 2;
+                -webkit-box-orient: vertical; overflow: hidden; }
+  .empty { color: var(--quiet); padding: 40px 0; text-align: center; }
+  #drop { position: fixed; inset: 0; background: color-mix(in srgb, var(--accent) 18%, transparent);
+          border: 3px dashed var(--accent); display: none; align-items: center; justify-content: center;
+          font-size: 22px; font-weight: 600; color: var(--accent); z-index: 20; }
+  #reading { background: var(--accent-soft); color: var(--ink); border-radius: var(--radius); padding: 10px 14px;
+             margin-bottom: 14px; display: none; align-items: flex-start; gap: 12px; }
+  #reading img { width: 72px; height: 72px; object-fit: cover; border-radius: 6px; }
+  aside { position: fixed; top: 0; right: 0; bottom: 0; width: min(640px, 100vw); background: var(--panel);
+          border-left: 1px solid var(--line); transform: translateX(100%); transition: transform .18s ease;
+          z-index: 10; overflow-y: auto; padding: 22px 24px 40px; }
+  aside.open { transform: none; box-shadow: -12px 0 40px rgba(0,0,0,.12); }
+  aside h2 { margin: 0 0 4px; font-size: 22px; }
+  aside .close { float: right; }
+  aside section { margin-top: 20px; }
+  aside h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--quiet); margin: 0 0 8px; }
+  .facet { display: flex; gap: 10px; margin: 4px 0; }
+  .facet .label { width: 104px; color: var(--quiet); flex: none; padding-top: 3px; font-size: 12.5px; }
+  .chip .x { margin-left: 5px; cursor: pointer; color: var(--quiet); }
+  .chip .x:hover { color: var(--danger); }
+  .style { border-top: 1px solid var(--line); padding: 10px 0; }
+  .style .s { font-size: 30px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .style .m { color: var(--quiet); font-size: 12px; display: flex; justify-content: space-between; gap: 8px; }
+  .style .m a { color: var(--accent); cursor: pointer; }
+  .addtag { display: flex; gap: 6px; margin-top: 10px; }
+  .addtag select, .addtag input { font: inherit; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--line);
+                                  background: var(--bg); color: var(--ink); }
+  .specimen { width: 100%; border-radius: 8px; border: 1px solid var(--line); background: white; }
+  .hint { color: var(--quiet); font-size: 12.5px; }
+  #status { display: none; margin-top: 8px; padding: 7px 12px; border-radius: 8px; background: var(--accent-soft);
+            color: var(--ink); font-size: 13px; }
+  #status.on { display: block; }
+  #status progress { vertical-align: middle; margin-left: 10px; width: 160px; }
+  .closed { max-width: 460px; margin: 18vh auto; text-align: center; color: var(--quiet); }
+  .closed h2 { color: var(--ink); }
+</style>
+</head>
+<body>
+<header>
+  <div class="row">
+    <h1>Font Search</h1>
+    <input id="q" type="search" autocomplete="off" spellcheck="false"
+           placeholder="Describe it: spooky victorian, friendly rounded sans for a kids app, 90s rave -script">
+    <button id="imgbtn" title="Find fonts that match an image (or drop one anywhere)">Search by image</button>
+    <button id="rescan" title="Look for fonts you added or removed">Look for new fonts</button>
+    <button id="quit" title="Stop Font Search">Quit</button>
+    <input id="file" type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
+  </div>
+  <div class="row controls">
+    <label class="toggle"><input type="checkbox" data-f="italic"> Italics</label>
+    <label class="toggle"><input type="checkbox" data-f="variable"> Variable</label>
+    <label class="toggle"><input type="checkbox" data-f="mono"> Monospaced</label>
+    <label class="toggle"><input type="checkbox" data-f="swedish"> åäö</label>
+    <input id="preview" type="text" spellcheck="false">
+    <input id="size" type="range" min="18" max="96" value="40" title="Preview size">
+  </div>
+  <div id="summary"></div>
+  <div id="status"></div>
+</header>
+<main>
+  <div id="reading"></div>
+  <div id="grid"></div>
+</main>
+<aside id="panel"></aside>
+<div id="drop">Drop an image to find matching fonts</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const state = { meta: null, results: [], loaded: new Map(), imageMode: false };
+const W = { "X-Font-Search": "1" };
+const post = (url, opts = {}) => fetch(url, { method: "POST", ...opts, headers: { ...W, ...(opts.headers || {}) } });
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function fontFamilyFor(styleId) {
+  const fam = `fs-${styleId}`;
+  if (!state.loaded.has(styleId)) {
+    const face = new FontFace(fam, `url(/api/font/${styleId})`);
+    state.loaded.set(styleId, face.load().then(f => { document.fonts.add(f); return true; }).catch(() => false));
+  }
+  return fam;
+}
+
+const io = new IntersectionObserver(entries => {
+  for (const e of entries) {
+    if (!e.isIntersecting) continue;
+    const el = e.target; io.unobserve(el);
+    const id = el.dataset.style;
+    if (id) { const fam = fontFamilyFor(id); el.style.fontFamily = `"${fam}", var(--ui)`;
+      state.loaded.get(id).then(ok => { if (!ok) el.textContent = "(preview unavailable)"; }); }
+  }
+}, { rootMargin: "400px" });
+
+function previewText() { return $("#preview").value || state.meta?.preview_text || "Hamburgefonstiv"; }
+
+function filters() {
+  const p = new URLSearchParams();
+  document.querySelectorAll("[data-f]").forEach(cb => { if (cb.checked) p.set(cb.dataset.f, "true"); });
+  return p;
+}
+
+let timer;
+function scheduleSearch() { clearTimeout(timer); timer = setTimeout(runSearch, 180); }
+
+async function runSearch() {
+  state.imageMode = false; $("#reading").style.display = "none";
+  const p = filters(); p.set("q", $("#q").value);
+  const r = await fetch(`/api/search?${p}`).then(r => r.json());
+  state.results = r.results;
+  const [wanted, excluded, leftover] = r.parsed;
+  const bits = [];
+  if (wanted.length) bits.push(wanted.map(v => `<span class="chip hit">${esc(v)}</span>`).join(""));
+  if (excluded.length) bits.push(excluded.map(v => `<span class="chip not">${esc(v)}</span>`).join(""));
+  if (leftover.length) bits.push(leftover.map(v => `<span class="chip">${esc(v)}</span>`).join(""));
+  summarise(bits.join(" "));
+  render();
+}
+
+function summarise(extra = "") {
+  const m = state.meta;
+  const n = state.results.length;
+  const lib = m ? `${m.families} families · ${m.tagged} tagged` : "";
+  const q = $("#q").value.trim() || state.imageMode;
+  $("#summary").innerHTML = `${q ? `${n} match${n === 1 ? "" : "es"}` : lib} ${extra ? "· " + extra : ""}`;
+}
+
+function render() {
+  const grid = $("#grid");
+  if (!state.results.length) {
+    grid.innerHTML = `<div class="empty">No matches. Try fewer words, or other words for the same feeling.</div>`;
+    return;
+  }
+  const text = esc(previewText());
+  grid.innerHTML = state.results.map(r => {
+    const hits = new Set(r.matched);
+    const top = ["classification", "mood", "era", "genre", "features"]
+      .flatMap(f => (r.tags[f] || []).slice(0, f === "classification" ? 1 : 2));
+    const ordered = [...r.matched, ...top.filter(t => !hits.has(t))].slice(0, 7);
+    const chips = ordered.map(t => `<span class="chip ${hits.has(t) ? "hit" : ""}">${esc(t)}</span>`).join("");
+    return `<div class="card" data-id="${r.id}">
+      <div class="sample" data-style="${r.preview_style_id ?? ""}">${text}</div>
+      <div><span class="name">${esc(r.name)}</span>
+        <span class="meta"> · ${r.style_count} style${r.style_count === 1 ? "" : "s"}${r.is_variable ? " · variable" : ""}${r.has_italic ? " · italics" : ""}${r.tagged ? "" : " · not tagged yet"}</span></div>
+      <div>${chips}</div>
+      ${r.description ? `<div class="desc">${esc(r.description)}</div>` : ""}
+    </div>`;
+  }).join("");
+  grid.querySelectorAll(".sample").forEach(el => io.observe(el));
+  grid.querySelectorAll(".card").forEach(el => el.onclick = () => openFamily(+el.dataset.id));
+}
+
+async function openFamily(id) {
+  const d = await fetch(`/api/family/${id}`).then(r => r.json());
+  const panel = $("#panel");
+  const facets = Object.keys(state.meta.facets).concat(["extra"]);
+  const tagRows = facets.map(f => {
+    const vals = d.tags[f] || [];
+    if (!vals.length) return "";
+    return `<div class="facet"><div class="label">${f}</div><div>${vals.map(v =>
+      `<span class="chip">${esc(v)}<span class="x" data-rm="${esc(f)}|${esc(v)}" title="Remove">×</span></span>`).join("")}</div></div>`;
+  }).join("");
+  const text = esc(previewText());
+  panel.innerHTML = `
+    <button class="close">Close</button>
+    <h2>${esc(d.name)}</h2>
+    <div class="hint">${d.style_count} style${d.style_count === 1 ? "" : "s"} · weights ${d.weight_min}–${d.weight_max}${d.axes ? ` · variable (${esc(d.axes)})` : ""}${d.foundry ? ` · ${esc(d.foundry)}` : ""} · åäö ${d.swedish ? "yes" : "no"}</div>
+    ${d.description ? `<p>${esc(d.description)}</p>` : ""}
+    ${d.resembles ? `<p class="hint">Resembles ${esc(d.resembles)}</p>` : ""}
+    <section><h3>Tags</h3>${tagRows || `<div class="hint">Not tagged yet. Run <code>fontsearch tag</code>.</div>`}
+      <div class="addtag">
+        <select id="addFacet">${facets.map(f => `<option>${f}</option>`).join("")}</select>
+        <input id="addValue" list="vocab" placeholder="add a tag">
+        <datalist id="vocab"></datalist>
+        <button id="addBtn">Add</button>
+      </div>
+      <div class="hint" style="margin-top:6px">Your edits always win, even after re-tagging.</div>
+    </section>
+    <section><h3>Styles</h3>
+      ${d.styles.map(s => `<div class="style">
+        <div class="s" data-style="${s.id}">${text}</div>
+        <div class="m"><span>${esc(s.style_name)} · ${s.weight}${s.italic ? " · italic" : ""}</span>
+          <a data-reveal="${s.id}">Show in Finder</a></div></div>`).join("")}
+    </section>
+    ${d.specimen ? `<section><h3>Specimen the AI saw</h3><img class="specimen" src="/api/specimen/${d.id}" alt=""></section>` : ""}`;
+  panel.classList.add("open");
+  panel.querySelector(".close").onclick = () => panel.classList.remove("open");
+  panel.querySelectorAll("[data-style]").forEach(el => io.observe(el));
+  panel.querySelectorAll("[data-reveal]").forEach(a => a.onclick = () => post(`/api/reveal/${a.dataset.reveal}`));
+  const fillVocab = () => { $("#vocab").innerHTML = (state.meta.facets[$("#addFacet").value] || [])
+      .map(v => `<option value="${esc(v)}">`).join(""); };
+  $("#addFacet").onchange = fillVocab; fillVocab();
+  const edit = async body => { await fetch(`/api/family/${id}/tags`, {method: "PATCH",
+      headers: {...W, "Content-Type": "application/json"}, body: JSON.stringify(body)}); openFamily(id); };
+  $("#addBtn").onclick = () => { const v = $("#addValue").value.trim(); if (v) edit({add: [[$("#addFacet").value, v]]}); };
+  $("#addValue").onkeydown = e => { if (e.key === "Enter") $("#addBtn").click(); };
+  panel.querySelectorAll("[data-rm]").forEach(x => x.onclick = () => { const [f, v] = x.dataset.rm.split("|"); edit({remove: [[f, v]]}); });
+}
+
+async function imageSearch(file) {
+  if (!state.meta.image_search) { alert("Image search needs the Anthropic API key (see README)."); return; }
+  state.imageMode = true;
+  const url = URL.createObjectURL(file);
+  const box = $("#reading");
+  box.style.display = "flex";
+  box.innerHTML = `<img src="${url}" alt=""><div>Reading the image…</div>`;
+  const fd = new FormData(); fd.append("file", file); fd.append("note", $("#q").value);
+  const res = await post("/api/search/image", {body: fd});
+  if (!res.ok) { box.innerHTML = `<img src="${url}" alt=""><div>${esc((await res.json()).detail || "Image search failed.")}</div>`; return; }
+  const r = await res.json();
+  state.results = r.results;
+  const tags = Object.values(r.facets).flat();
+  box.innerHTML = `<img src="${url}" alt=""><div><strong>The image reads as:</strong> ${esc(r.reading)}<div style="margin-top:6px">${
+    tags.map(t => `<span class="chip hit">${esc(t)}</span>`).join("")}${r.resembles.length ? ` <span class="hint">· like ${esc(r.resembles.join(", "))}</span>` : ""}</div></div>`;
+  summarise("from image");
+  render();
+}
+
+// events
+$("#q").addEventListener("input", scheduleSearch);
+document.querySelectorAll("[data-f]").forEach(cb => cb.addEventListener("change", runSearch));
+$("#preview").addEventListener("input", () => document.querySelectorAll(".sample, .style .s").forEach(el => el.textContent = previewText()));
+$("#size").addEventListener("input", e => document.documentElement.style.setProperty("--size", e.target.value + "px"));
+$("#imgbtn").onclick = () => $("#file").click();
+$("#file").onchange = e => { if (e.target.files[0]) imageSearch(e.target.files[0]); e.target.value = ""; };
+let dragDepth = 0;
+addEventListener("dragenter", e => { if ([...e.dataTransfer.types].includes("Files")) { dragDepth++; $("#drop").style.display = "flex"; } });
+addEventListener("dragleave", () => { if (--dragDepth <= 0) { dragDepth = 0; $("#drop").style.display = "none"; } });
+addEventListener("dragover", e => e.preventDefault());
+addEventListener("drop", e => { e.preventDefault(); dragDepth = 0; $("#drop").style.display = "none";
+  const f = [...e.dataTransfer.files].find(f => f.type.startsWith("image/")); if (f) imageSearch(f); });
+addEventListener("paste", e => { const f = [...(e.clipboardData?.files || [])].find(f => f.type.startsWith("image/")); if (f) imageSearch(f); });
+addEventListener("keydown", e => { if (e.key === "Escape") $("#panel").classList.remove("open");
+  if (e.key === "/" && document.activeElement !== $("#q")) { e.preventDefault(); $("#q").focus(); } });
+
+let lastGeneration = null;
+function showStatus(rf) {
+  const el = $("#status");
+  const busy = rf.state !== "idle";
+  if (!busy && !rf.message) { el.className = ""; return; }
+  el.className = "on";
+  el.innerHTML = esc(rf.message || "Working…") +
+    (rf.state === "tagging" && rf.total ? ` <progress max="${rf.total}" value="${rf.done}"></progress>` : "");
+}
+async function pollStatus() {
+  const m = await fetch("/api/meta").then(r => r.json()).catch(() => null);
+  if (!m) return;
+  state.meta = m;
+  showStatus(m.refresh);
+  if (lastGeneration !== null && m.refresh.generation !== lastGeneration) { lastGeneration = m.refresh.generation; if (!state.imageMode) runSearch(); }
+  lastGeneration = m.refresh.generation;
+  if (m.refresh.state !== "idle") setTimeout(pollStatus, 1500);
+  else summarise();
+}
+$("#rescan").onclick = async () => {
+  const b = $("#rescan"), before = lastGeneration;
+  b.disabled = true; b.textContent = "Looking…";
+  await post("/api/refresh");
+  const wait = async () => {
+    const m = await fetch("/api/meta").then(r => r.json());
+    showStatus(m.refresh);
+    if (m.refresh.state !== "idle") return setTimeout(wait, 1200);
+    state.meta = m; b.disabled = false;
+    if (m.refresh.generation === before) {
+      b.textContent = "No new fonts"; setTimeout(() => b.textContent = "Look for new fonts", 2500);
+    } else {
+      b.textContent = "Look for new fonts"; lastGeneration = m.refresh.generation; runSearch();
+    }
+    summarise();
+  };
+  setTimeout(wait, 400);
+};
+$("#quit").onclick = async () => {
+  await post("/api/quit").catch(() => {});
+  document.body.innerHTML = `<div class="closed"><h2>Font Search is closed</h2>
+    <p>You can close this tab. To use Font Search again, open the Font Search app.</p></div>`;
+};
+
+(async () => {
+  state.meta = await fetch("/api/meta").then(r => r.json());
+  lastGeneration = state.meta.refresh.generation;
+  showStatus(state.meta.refresh);
+  if (state.meta.refresh.state !== "idle") setTimeout(pollStatus, 1000);
+  $("#preview").placeholder = state.meta.preview_text;
+  if (!state.meta.image_search) $("#imgbtn").title = "Needs the Anthropic API key (see README)";
+  runSearch();
+  $("#q").focus();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,85 @@
+"""Paths and settings. Everything lives in one data folder.
+
+macOS: ~/Library/Application Support/FontSearch
+other: ~/.local/share/fontsearch
+Override with the FONTSEARCH_HOME environment variable.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+import tomllib
+from dataclasses import dataclass, field
+from pathlib import Path
+
+DEFAULT_CONFIG = """\
+# Font Search settings. Edit, then run `fontsearch scan`.
+
+# Folders to index (searched recursively). ~ is your home folder.
+font_dirs = [
+    "~/Library/Fonts",
+]
+
+# Claude models. Haiku tags the library once; Sonnet reads images at query time.
+tag_model = "claude-haiku-5-5"
+image_model = "claude-sonnet-5-5"
+
+# Sample sentence shown in previews.
+preview_text = "The quick brown fox jumps over the lazy dog"
+
+# Port for `fontsearch serve`.
+port = 5791
+"""
+
+FONT_EXTS = {".ttf", ".otf", ".ttc", ".otc", ".woff", ".woff2"}
+
+
+def data_home() -> Path:
+    env = os.environ.get("FONTSEARCH_HOME")
+    if env:
+        return Path(env).expanduser()
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / "FontSearch"
+    return Path.home() / ".local" / "share" / "fontsearch"
+
+
+@dataclass
+class Config:
+    home: Path
+    font_dirs: list[Path] = field(default_factory=list)
+    tag_model: str = "claude-haiku-5-5"
+    image_model: str = "claude-sonnet-5-5"
+    preview_text: str = "The quick brown fox jumps over the lazy dog"
+    port: int = 5791
+
+    @property
+    def db_path(self) -> Path:
+        return self.home / "index.db"
+
+    @property
+    def specimen_dir(self) -> Path:
+        return self.home / "specimens"
+
+    @property
+    def config_path(self) -> Path:
+        return self.home / "config.toml"
+
+
+def load(home: Path | None = None) -> Config:
+    home = home or data_home()
+    home.mkdir(parents=True, exist_ok=True)
+    cfg_path = home / "config.toml"
+    if not cfg_path.exists():
+        cfg_path.write_text(DEFAULT_CONFIG)
+    raw = tomllib.loads(cfg_path.read_text())
+    cfg = Config(
+        home=home,
+        font_dirs=[Path(p).expanduser() for p in raw.get("font_dirs", [])],
+        tag_model=raw.get("tag_model", "claude-haiku-5-5"),
+        image_model=raw.get("image_model", "claude-sonnet-5-5"),
+        preview_text=raw.get("preview_text", Config.preview_text),
+        port=int(raw.get("port", 5791)),
+    )
+    cfg.specimen_dir.mkdir(parents=True, exist_ok=True)
+    return cfg
