@@ -8,6 +8,7 @@ Override with the FONTSEARCH_HOME environment variable.
 from __future__ import annotations
 
 import os
+import re
 import sys
 import tomllib
 from dataclasses import dataclass, field
@@ -83,3 +84,25 @@ def load(home: Path | None = None) -> Config:
     )
     cfg.specimen_dir.mkdir(parents=True, exist_ok=True)
     return cfg
+
+
+def save_font_dirs(cfg: Config, dirs: list[str]) -> list[str]:
+    """Rewrite the font_dirs list in config.toml, keeping everything else as written."""
+    raw = cfg.config_path.read_text()
+    clean: list[str] = []
+    for d in dirs:
+        d = str(d)
+        if d not in clean:
+            clean.append(d)
+    new = "font_dirs = [\n" + "".join(f'    "{d}",\n' for d in clean) + "]"
+    if re.search(r"font_dirs\s*=\s*\[[^\]]*\]", raw):
+        raw = re.sub(r"font_dirs\s*=\s*\[[^\]]*\]", lambda _: new, raw, count=1)
+    else:
+        raw = new + "\n" + raw
+    cfg.config_path.write_text(raw)
+    cfg.font_dirs = [Path(d).expanduser() for d in clean]
+    return clean
+
+
+def raw_font_dirs(cfg: Config) -> list[str]:
+    return list(tomllib.loads(cfg.config_path.read_text()).get("font_dirs", []))

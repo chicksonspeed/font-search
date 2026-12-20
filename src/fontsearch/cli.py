@@ -55,18 +55,13 @@ def cmd_setup(a):
 
 def cmd_add_folder(a):
     cfg = config.load()
-    raw = cfg.config_path.read_text()
-    data = tomllib.loads(raw)
-    dirs = data.get("font_dirs", [])
+    dirs = config.raw_font_dirs(cfg)
     for p in a.paths:
         p = str(Path(p).expanduser().resolve())
         if not Path(p).is_dir():
             sys.exit(f"Not a folder: {p}")
-        if p not in dirs:
-            dirs.append(p)
-    new = "font_dirs = [\n" + "".join(f'    "{d}",\n' for d in dirs) + "]"
-    raw = re.sub(r"font_dirs\s*=\s*\[[^\]]*\]", lambda _: new, raw, count=1)
-    cfg.config_path.write_text(raw)
+        dirs.append(p)
+    dirs = config.save_font_dirs(cfg, dirs)
     print("Font folders:\n" + "\n".join(f"  {d}" for d in dirs))
     print("Run `fontsearch scan` to index them.")
 

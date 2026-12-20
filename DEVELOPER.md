@@ -16,9 +16,27 @@ fontsearch image ~/Desktop/poster.jpg
 fontsearch serve --open        # web app with live previews
 ```
 
-## Install (macOS)
+## Mac app
 
-For non-developers: double-click `Install Font Search.command` (see README.md). It installs uv and the
+`mac/` is the SwiftUI app. It bundles its own Python and this engine, so users install one app from a
+DMG and never see Terminal (README.md). The app starts the engine as a child process
+(`python -m fontsearch.cli serve --refresh`), keeps the API key in the Keychain and passes it in the
+environment, and stops the engine when it quits.
+
+```zsh
+cd mac
+swift build && .build/debug/FontSearch      # quick run, uses an engine installed with uv (below)
+scripts/build-app.zsh --install             # self-contained app in ~/Applications
+scripts/build-app.zsh --dmg                 # plus mac/build/Font-Search-<version>.dmg for a release
+```
+
+The app is signed ad hoc, not with a Developer ID, so on another Mac it must be approved once under
+Privacy & Security (README.md, section 4). Apple Silicon only for now.
+
+## Command line and web app
+
+`Install Font Search.command` is the older Terminal-based installer for the command line tool and the
+web app. It installs uv and the
 tool, stores the API key, asks for font folders, scans and tags, and makes `~/Applications/Font Search.app`,
 which runs `fontsearch open`: a background server that rescans and tags new fonts on every launch.
 `fontsearch stop` (or Quit in the page) stops it.

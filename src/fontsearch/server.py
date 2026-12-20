@@ -71,10 +71,12 @@ def create_app(cfg: config.Config | None = None, refresh_on_start: bool = False)
     @app.get("/api/search")
     def api_search(q: str = "", italic: bool = False, variable: bool = False, mono: bool = False,
                    swedish: bool = False, script: str | None = None, min_weight: int | None = None,
-                   max_weight: int | None = None, limit: int = 60):
+                   max_weight: int | None = None, kind: str | None = None, favorites: bool = False,
+                   recent: bool = False, limit: int = 60):
         f = search.Filters(italic=italic or None, variable=variable or None, mono=mono or None,
                            swedish=swedish or None, script=script or None,
-                           min_weight=min_weight, max_weight=max_weight)
+                           min_weight=min_weight, max_weight=max_weight, kind=kind or None,
+                           favorites=favorites, recent=recent)
         c = con()
         try:
             res = search.search(c, q, filters=f, limit=limit)
@@ -190,6 +192,75 @@ def create_app(cfg: config.Config | None = None, refresh_on_start: bool = False)
             }
         finally:
             c.close()
+
+    @app.get("/api/library")
+    def api_library():
+        c = con()
+        try:
+            out = search.library(c)
+            try:
+                tagger.api_key()
+                out["image_search"] = True
+            except tagger.MissingKey:
+                out["image_search"] = False
+            out["refresh"] = refresh.snapshot()
+            out["preview_text"] = cfg.preview_text
+            out["api"] = 2
+            return out
+        finally:
+            c.close()
+
+    @app.post("/api/family/{fam_id}/favorite")
+    def api_favorite(fam_id: int, body: dict = Body(...)):
+        c = con()
+        try:
+            pair = [("list", "favorite")]
+            if body.get("on"):
+                search.edit_tags(c, fam_id, add=pair)
+            else:
+                search.edit_tags(c, fam_id, remove=pair)
+            return {"favorite": bool(body.get("on"))}
+        finally:
+            c.close()
+
+    @app.post("/api/key")
+    def api_key(body: dict = Body(...)):
+        try:
+            tagger.set_key(str(body.get("key", "")))
+        except tagger.MissingKey as e:
+            raise HTTPException(400, str(e))
+        except Exception as e:
+            name = type(e).__name__
+            if "Authentication" in name or "Permission" in name:
+                raise HTTPException(400, "This API key doesn't work. Check that you copied all of it.")
+            raise HTTPException(502, f"Could not check the key: {e}")
+        if refresh.snapshot()["state"] == "idle":
+            refresh.start(cfg)  # describe any fonts that waited for a key
+        return {"ok": True}
+
+    @app.get("/api/folders")
+    def api_folders():
+        system = str(Path("~/Library/Fonts").expanduser())
+        out = []
+        for raw in config.raw_font_dirs(cfg):
+            p = Path(raw).expanduser()
+            out.append({"path": raw, "resolved": str(p), "exists": p.is_dir(), "system": str(p) == system})
+        return {"folders": out}
+
+    @app.post("/api/folders")
+    def api_folders_edit(body: dict = Body(...)):
+        dirs = config.raw_font_dirs(cfg)
+        for p in body.get("add", []):
+            p = str(Path(p).expanduser().resolve())
+            if not Path(p).is_dir():
+                raise HTTPException(400, f"Not a folder: {p}")
+            dirs.append(p)
+        remove = {str(Path(p).expanduser()) for p in body.get("remove", [])}
+        dirs = [d for d in dirs if str(Path(d).expanduser()) not in remove]
+        config.save_font_dirs(cfg, dirs)
+        if body.get("refresh", True) and refresh.snapshot()["state"] == "idle":
+            refresh.start(cfg)
+        return api_folders()
 
     @app.post("/api/refresh")
     def api_refresh():

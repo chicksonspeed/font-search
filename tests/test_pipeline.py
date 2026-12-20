@@ -186,3 +186,46 @@ def test_image_style_query_is_selective(env):
     res = search.search(con, "", facets=facets, limit=200, semantic=False)
     assert res[0].name == "Creepster"
     assert len(res) < total / 2
+
+
+def test_mac_app_api(env):
+    from fastapi.testclient import TestClient
+    from fontsearch.server import create_app
+    cfg, con, _ = env
+    c = TestClient(create_app(cfg))
+    h = {"X-Font-Search": "1"}
+    lib = c.get("/api/library").json()
+    assert lib["total"] >= 10 and any(k["name"] == "script" for k in lib["kinds"])
+    r = c.get("/api/search", params={"kind": "script"}).json()["results"]
+    assert [x["name"] for x in r] == ["Great Vibes"]
+    assert r[0]["preview_ps_name"] and r[0]["preview_path"].endswith(".ttf")
+    fid = r[0]["id"]
+    assert c.post(f"/api/family/{fid}/favorite", json={"on": True}, headers=h).json()["favorite"]
+    favs = c.get("/api/search", params={"favorites": "true"}).json()["results"]
+    assert [x["name"] for x in favs] == ["Great Vibes"] and favs[0]["favorite"]
+    assert "list" not in c.get(f"/api/family/{fid}").json()["tags"]
+    c.post(f"/api/family/{fid}/favorite", json={"on": False}, headers=h)
+    assert c.get("/api/search", params={"favorites": "true"}).json()["results"] == []
+    assert c.get("/api/library").json()["favorites"] == 0
+
+
+def test_folders_and_key_api(env, tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from fontsearch.server import create_app
+    from fontsearch import refresh
+    cfg, con, fonts = env
+    monkeypatch.setattr(refresh, "start", lambda cfg: None)  # no background scan in this test
+    c = TestClient(create_app(cfg))
+    h = {"X-Font-Search": "1"}
+    before = c.get("/api/folders").json()["folders"]
+    assert any(f["resolved"] == str(fonts) for f in before)
+    extra = tmp_path / "more fonts"
+    extra.mkdir()
+    after = c.post("/api/folders", json={"add": [str(extra)]}, headers=h).json()["folders"]
+    assert any(f["resolved"] == str(extra) for f in after)
+    assert config.load(cfg.home).font_dirs[-1] == extra
+    after = c.post("/api/folders", json={"remove": [str(extra)]}, headers=h).json()["folders"]
+    assert not any(f["resolved"] == str(extra) for f in after)
+    assert c.post("/api/folders", json={"add": [str(tmp_path / "missing")]}, headers=h).status_code == 400
+    assert c.post("/api/key", json={"key": ""}, headers=h).status_code == 400
+    assert c.get("/api/library").json()["api"] == 2

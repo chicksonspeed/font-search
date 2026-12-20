@@ -95,7 +95,9 @@ def api_key() -> str:
     if key:
         _KEY = key
         return key
-    if sys.platform == "darwin":
+    # The Mac app passes the key in the environment and asks us not to touch the Keychain,
+    # which would show a permission prompt for a key the app itself stored.
+    if sys.platform == "darwin" and not os.environ.get("FONTSEARCH_NO_KEYCHAIN"):
         try:
             out = subprocess.run(
                 ["security", "find-generic-password", "-s", KEYCHAIN_SERVICE, "-w"],
@@ -116,6 +118,17 @@ def api_key() -> str:
 def client():
     import anthropic
     return anthropic.Anthropic(api_key=api_key())
+
+
+def set_key(key: str) -> None:
+    """Check a key with one free API call, then use it for this run. Raises on a bad key."""
+    global _KEY
+    import anthropic
+    key = key.strip()
+    if not key:
+        raise MissingKey("The API key is empty.")
+    anthropic.Anthropic(api_key=key).models.list(limit=1)
+    _KEY = key
 
 
 # ---------------------------------------------------------------- requests

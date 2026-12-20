@@ -16,9 +16,8 @@ Font Search does not change your fonts. It only reads them.
 
 ## 2. What you must have
 
-- A Mac.
+- A Mac with an Apple processor (M1 or newer) and macOS 14 Sonoma or newer.
 - An internet connection.
-- The "font-search" folder that you got from your friend.
 - An Anthropic API key. Section 3 tells you how to get one.
 
 ## 3. Get an API key
@@ -32,46 +31,47 @@ CAUTION: Keep your API key secret. Do not send it in an email or a message. A pe
 3. Go to the "Billing" page and add a small quantity of money.
 4. Go to the "API Keys" page.
 5. Click "Create Key".
-6. Click "Copy". Keep the website open until the installation is complete.
+6. Click "Copy". Keep the website open until the setup is complete.
 
 ## 4. Install Font Search
 
-You do this procedure one time only.
+1. Go to the [Releases page](https://github.com/chicksonspeed/font-search/releases/latest).
+2. Click the file that ends with ".dmg" to download it.
+3. Open the downloaded file. A window opens.
+4. Drag "Font Search" onto the "Applications" folder in that window.
+5. Open the Applications folder in Finder.
+6. Double-click "Font Search".
 
-1. Put the "font-search" folder in your Documents folder. Keep the folder after the installation.
-2. Open the "font-search" folder.
-3. Double-click "Install Font Search".
-4. A Terminal window opens. It shows the progress of the installation. Do not close it.
-5. A window asks for your API key. Push Command and V to paste the key. Then click "OK".
-6. A window asks if you keep fonts in other folders. Do one of these steps:
-    - If all of your fonts are installed on your Mac, click "No".
-    - If you keep fonts in other folders, click "Yes, select folders". Select the folders, then click "Choose".
-7. Wait. The AI now looks at each font. For 800 fonts, this can take 10 to 20 minutes.
-8. When the Terminal window shows "The installation is complete", Font Search opens in your web browser.
-9. Push Return to close the Terminal window.
+### If your Mac does not open Font Search
 
-### If your Mac does not open "Install Font Search"
+The first time, your Mac can say that it cannot make sure that Font Search is safe. This is because Font Search does not come from the App Store. Do this procedure one time:
 
-Your Mac can say that it cannot open the file, or that it cannot make sure that the file is safe. Then do this procedure:
+1. Click "Done". Do not click "Move to Trash".
+2. Open the Apple menu and click "System Settings".
+3. Click "Privacy & Security".
+4. Scroll down to the "Security" part. Find the text "Font Search was blocked".
+5. Click "Open Anyway".
+6. Type your Mac password if your Mac asks for it.
+7. Click "Open Anyway" again.
 
-1. Push Command and Space at the same time. Type "Terminal" and push Return.
-2. Type `zsh` and one space. Do not push Return.
-3. Drag the "Install Font Search" file from the "font-search" folder into the Terminal window.
-4. Push Return. Then continue with step 4 of the procedure above.
+Font Search opens. Your Mac does not ask again.
 
-## 5. Open Font Search
+## 5. Set up Font Search
 
-1. Push Command and Space at the same time.
-2. Type "Font Search" and push Return.
-3. Font Search opens in your web browser.
+The first time that Font Search opens, it shows four steps.
 
-The Font Search app is in the "Applications" folder of your home folder. To open it faster next time, drag the app to the Dock.
+1. Read the welcome text. Click "Get started".
+2. Click in the "API key" box. Push Command and V to paste your key. Click "Check key".
+3. Font Search always uses the fonts that are installed on your Mac. If you keep fonts in other folders, click "Add folder…" and select the folders. Click "Describe my fonts".
+4. The AI now looks at each font. For 800 fonts, this can take 10 to 20 minutes. You can click "Start searching" now. The AI continues in the background.
+
+NOTE: A line at the bottom left of the window shows the progress.
 
 ## 6. Search for fonts
 
-Type words in the search box at the top. The results change while you type.
+Type words in the search box at the top of the window. The results change while you type.
 
-Each result shows a sample of the font. To change the sample text, type in the box below the search box. To change the size of the samples, move the slider.
+Each result shows a sample of the font. To change the sample text, type in the "Preview text" box. To change the size of the samples, move the slider next to it.
 
 ### Words that you can use
 
@@ -83,70 +83,73 @@ Each result shows a sample of the font. To change the sample text, type in the b
 
 To remove a type of font from the results, put a minus sign before the word. For example, "elegant -script" shows elegant fonts that are not script fonts.
 
-Use the check boxes to show only fonts with italics, fonts with å ä ö, and other special fonts.
+To show only some fonts, use the list on the left side (for example "Script" or "Favorites"), or the "Filters" button.
 
 ### Search with a picture
 
-1. Find a picture that shows letters that you like. The picture can be a poster, a logo or a screenshot.
-2. Drag the picture onto the Font Search page.
+Do one of these steps:
 
-Font Search tells you how it sees the letters in the picture. Then it shows fonts that look like them.
+- Drag a picture onto the Font Search window.
+- Copy a picture, then push Command and V in Font Search.
+- Click the picture button at the top of the window, then select a picture.
 
-NOTE: You can also copy a picture and push Command and V on the Font Search page.
+Font Search tells you how it sees the letters in the picture. Then it shows fonts that look like them. To go back to the usual search, click "Clear".
 
-### See and change the words for a font
+### See and change the details of a font
 
-1. Click a font in the results. A panel opens on the right side.
-2. The panel shows the words that describe the font, and all of its styles.
-3. To remove a word, click the × next to the word.
-4. To add a word, select a group, type the word, and click "Add".
-5. To show the font file in Finder, click "Show in Finder".
+1. Click a font in the results. The details panel on the right side shows the font.
+2. To show the font file in Finder, click "Show in Finder".
+3. To copy the name of the font, click "Copy name".
+4. To keep the font in "Favorites", click the star.
+5. To change the words that describe the font, click "Edit tags". Click a word to remove it. Type a new word and push Return to add it.
 
 Your changes stay. The AI does not change them again.
 
-## 7. Close Font Search
+NOTE: To show or hide the details panel, click the panel button at the top right of the window.
 
-Click "Quit" at the top of the Font Search page. Then close the browser tab.
+## 7. New fonts and new folders
 
-NOTE: If you only close the browser tab, Font Search continues to run. This is not a problem. It uses almost no power.
+Font Search finds new fonts automatically each time that it opens. The AI then describes the new fonts.
 
-## 8. New fonts
+To look for new fonts while Font Search is open, push Command and R.
 
-Font Search finds new fonts automatically. When you open Font Search, it looks for fonts that you added or removed. The AI then describes the new fonts. A blue line at the top shows the progress.
+To add a font folder:
 
-To look for new fonts while Font Search is open, click "Look for new fonts".
+1. Open the "Font Search" menu and click "Settings".
+2. In "Font folders", click "Add folder…".
+3. Select the folder and click "Add".
 
-To add a new font folder, double-click "Install Font Search" again. Click "Yes, select folders" and select the new folder. The installer keeps your API key and all of the font descriptions.
-
-## 9. Problems and solutions
+## 8. Problems and solutions
 
 | Problem | Solution |
 | --- | --- |
-| The Mac does not open "Install Font Search". | Do the procedure "If your Mac does not open Install Font Search" in section 4. |
-| The installer says "The API key does not work". | Make sure that you copied all of the key. Make sure that your Anthropic account has money (section 3, step 3). Then double-click "Install Font Search" again. |
-| The browser shows "This site can't be reached". | Font Search is closed. Open it again (section 5). |
+| Your Mac does not open Font Search. | Do the procedure "If your Mac does not open Font Search" in section 4. |
+| Font Search says "This API key doesn't work". | Make sure that you copied all of the key. Make sure that your Anthropic account has money (section 3, step 3). |
+| Search by picture does not work. | Add your API key in Settings, in "Claude". |
 | The search shows no results. | Use fewer words. Or use a different word with the same meaning. |
-| A font shows "(preview unavailable)". | The font file has a problem. Font Search cannot show that font. |
-| A font that you know is missing. | Make sure that the font is installed on your Mac, or that it is in a folder that you selected. Then click "Look for new fonts". |
+| A font shows in a plain font, not in its own font. | The font file has a problem. Font Search cannot show that font. |
+| A font that you know is missing. | Make sure that the font is installed, or that its folder is in Settings, in "Font folders". Then push Command and R. |
 | The AI describes a font incorrectly. | Change the words for that font (section 6). |
 
-## 10. Remove Font Search
+## 9. Remove Font Search
 
-1. Open the "font-search" folder.
-2. Double-click "Uninstall Font Search".
-3. Click "Remove".
-4. A window asks if you also want to delete the font descriptions and the API key. Click "Keep them" or "Delete them".
+1. Quit Font Search.
+2. Drag Font Search from the Applications folder to the Trash.
+
+To also delete the font descriptions, open Font Search, open "Settings", and click "Show Font Search's Data Folder" before step 2. Then delete that folder.
 
 Your fonts do not change.
 
-## 11. Where Font Search keeps its data
+## 10. Where Font Search keeps its data
 
 Font Search keeps its data in this folder:
 
 `~/Library/Application Support/FontSearch`
 
-Do not delete this folder. If you delete it, Font Search forgets all of the AI descriptions, and you must pay for them again.
+The API key is in your Keychain, with the name "font-search-anthropic".
 
-## 12. License
+Do not delete the data folder while you use Font Search. If you delete it, Font Search forgets all of the AI descriptions, and you must pay for them again.
+
+## 11. License
 
 Font Search is free software under the MIT license. See the LICENSE file.

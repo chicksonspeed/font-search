@@ -22,6 +22,9 @@ class Filters:
     min_weight: int | None = None      # family must reach at least this weight (e.g. 800 for black)
     max_weight: int | None = None      # family must go down to at least this weight (e.g. 200 for thin)
     tagged_only: bool = False
+    kind: str | None = None            # a classification value: "serif", "script", ...
+    favorites: bool = False
+    recent: bool = False               # newest families first (only when not searching)
 
     def sql(self) -> tuple[str, list]:
         w, a = [], []
@@ -43,7 +46,16 @@ class Filters:
             w.append("weight_min <= ?"); a.append(self.max_weight)
         if self.tagged_only:
             w.append("tagged_at IS NOT NULL")
+        if self.kind:
+            w.append("id IN (SELECT family_id FROM tags WHERE facet = 'classification' AND value = ? AND removed = 0)")
+            a.append(self.kind)
+        if self.favorites:
+            w.append(f"id IN ({FAVORITES_SQL})")
         return (" AND ".join(w) or "1"), a
+
+
+FAVORITES_SQL = "SELECT family_id FROM tags WHERE facet = 'list' AND value = 'favorite' AND removed = 0"
+HIDDEN_FACETS = {"list"}
 
 
 @dataclass
@@ -63,6 +75,10 @@ class Result:
     tagged: bool = False
     specimen: str | None = None
     preview_style_id: int | None = None
+    preview_ps_name: str | None = None
+    preview_path: str | None = None
+    preview_face_index: int = 0
+    favorite: bool = False
 
     def as_dict(self) -> dict:
         return self.__dict__.copy()
@@ -135,6 +151,8 @@ def search(con: sqlite3.Connection, text: str = "", facets: dict[str, list[str]]
     for r in tag_rows:
         if r["family_id"] not in fams:
             continue
+        if r["facet"] in HIDDEN_FACETS:
+            continue
         lst = tags.setdefault(r["family_id"], {}).setdefault(r["facet"], [])
         lst.append(r["value"])
         lookup.setdefault(r["family_id"], {}).setdefault(r["value"], (r["facet"], len(lst) - 1))
@@ -185,7 +203,10 @@ def search(con: sqlite3.Connection, text: str = "", facets: dict[str, list[str]]
             specimen=fam["specimen"],
         ))
     if browsing:
-        results.sort(key=lambda r: r.name.lower())
+        if filters.recent:
+            results.sort(key=lambda r: -r.id)
+        else:
+            results.sort(key=lambda r: r.name.lower())
     else:
         results.sort(key=lambda r: (-r.score, r.name.lower()))
         if broad and results:
@@ -199,10 +220,31 @@ def search(con: sqlite3.Connection, text: str = "", facets: dict[str, list[str]]
 
 
 def _attach_preview_styles(con: sqlite3.Connection, results: list[Result]) -> None:
+    favs = {r[0] for r in con.execute(FAVORITES_SQL)}
     for r in results:
-        styles = con.execute("SELECT id, italic, weight FROM styles WHERE family_id = ?", (r.id,)).fetchall()
+        r.favorite = r.id in favs
+        styles = con.execute(
+            "SELECT id, italic, weight, ps_name, path, face_index FROM styles WHERE family_id = ?", (r.id,)
+        ).fetchall()
         if styles:
-            r.preview_style_id = min(styles, key=lambda s: (s["italic"], abs((s["weight"] or 400) - 400)))["id"]
+            s = min(styles, key=lambda s: (s["italic"], abs((s["weight"] or 400) - 400)))
+            r.preview_style_id, r.preview_ps_name = s["id"], s["ps_name"]
+            r.preview_path, r.preview_face_index = s["path"], s["face_index"]
+
+
+def library(con: sqlite3.Connection) -> dict:
+    """Counts for the Mac app's sidebar."""
+    from .vocab import FACETS
+    q = lambda sql, *a: con.execute(sql, a).fetchone()[0]
+    counts = dict(con.execute(
+        "SELECT value, COUNT(DISTINCT family_id) FROM tags WHERE facet = 'classification' AND removed = 0 GROUP BY value"
+    ).fetchall())
+    return {
+        "total": q("SELECT COUNT(*) FROM families"),
+        "tagged": q("SELECT COUNT(*) FROM families WHERE tagged_at IS NOT NULL"),
+        "favorites": q(f"SELECT COUNT(*) FROM families WHERE id IN ({FAVORITES_SQL})"),
+        "kinds": [{"name": k, "count": counts[k]} for k in FACETS["classification"] if counts.get(k)],
+    }
 
 
 def family_detail(con: sqlite3.Connection, fam_id: int) -> dict | None:
@@ -215,7 +257,8 @@ def family_detail(con: sqlite3.Connection, fam_id: int) -> dict | None:
     manual = {(r["facet"], r["value"]): bool(r["removed"]) for r in con.execute(
         "SELECT facet, value, removed FROM tags WHERE family_id = ? AND source = 'manual'", (fam_id,))}
     d = dict(fam)
-    d["tags"] = db.active_tags(con, fam_id)
+    d["tags"] = {f: v for f, v in db.active_tags(con, fam_id).items() if f not in HIDDEN_FACETS}
+    d["favorite"] = con.execute(f"SELECT 1 FROM ({FAVORITES_SQL}) WHERE family_id = ?", (fam_id,)).fetchone() is not None
     d["manual"] = [f"{f}:{v}" for (f, v), removed in manual.items() if not removed]
     d["styles"] = styles
     return d
