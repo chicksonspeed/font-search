@@ -1,4 +1,26 @@
-<img src="assets/brand/font-search-glass.png" alt="Font Search app icon" width="128">
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/font-search-logotype-reveal-light.svg">
+    <img src="assets/brand/font-search-logotype-reveal.svg" alt="Font Search: find fonts by mood, style or reference" width="640">
+  </picture>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/search-dark.png" alt="Font Search in dark mode: a search for wedding invitation elegant shows script fonts" width="800">
+</p>
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/search-light.png" alt="Font Search in light mode: a search for retro 70s groovy"></td>
+    <td><img src="docs/screenshots/picture-search.png" alt="Search by picture: a Halloween poster finds dripping horror fonts"></td>
+  </tr>
+  <tr>
+    <td align="center">Search with words</td>
+    <td align="center">Search with a picture</td>
+  </tr>
+</table>
+
+**[Download Font Search for Mac](https://github.com/chicksonspeed/font-search/releases/latest)** (Apple silicon, macOS 14 or newer)
 
 # Font Search: user guide
 

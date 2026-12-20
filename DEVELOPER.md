@@ -1,4 +1,9 @@
-<img src="assets/brand/font-search-glass.png" alt="Font Search app icon" width="128">
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/font-search-logotype-light.svg">
+    <img src="assets/brand/font-search-logotype.svg" alt="Font Search: find fonts by mood, style or reference" width="480">
+  </picture>
+</p>
 
 # Font Search: developer notes
 
@@ -131,7 +136,7 @@ FONTSEARCH_TEST_FONTS=~/Library/Fonts uv run pytest
 
 ## Brand assets
 
-`assets/brand/` holds the logo: `font-search-dark.svg` and `font-search-light.svg` (app-icon tile),
+`assets/brand/` holds the logotype (`font-search-logotype.svg`, the animated `font-search-logotype-reveal.svg`, and `-light` versions for dark backgrounds), the logo: `font-search-dark.svg` and `font-search-light.svg` (app-icon tile),
 `font-search-mark.svg` (mark only, transparent), and the glass app icon (`.png`, `.icns`).
 The app uses the glass icon at large sizes and the flat dark mark at 128 px and below.
 

@@ -76,6 +76,7 @@ final class AppModel {
             await loadFolders()
             // For checking the app without clicking: open -a "Font Search" --args -initialQuery "spooky"
             if let q = UserDefaults.standard.string(forKey: "initialQuery") { query = q }
+            if let p = UserDefaults.standard.string(forKey: "initialImage") { takeImage(url: URL(fileURLWithPath: p)) }
             if !UserDefaults.standard.bool(forKey: "setupDone") || (library?.total ?? 0) == 0 { showSetup = true }
             scheduleSearch(immediate: true)
             startPolling()
