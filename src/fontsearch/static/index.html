@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Font Search</title>
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
+<link rel="apple-touch-icon" href="/icon.png">
 <style>
   :root {
     --bg: #fafaf8; --panel: #ffffff; --ink: #1c1c1a; --quiet: #6d6d68; --line: #e4e3de;
@@ -88,7 +90,7 @@
 <body>
 <header>
   <div class="row">
-    <h1>Font Search</h1>
+    <h1 style="display:flex;align-items:center;gap:8px"><img src="/icon.svg" alt="" width="22" height="22" style="border-radius:5px">Font Search</h1>
     <input id="q" type="search" autocomplete="off" spellcheck="false"
            placeholder="Describe it: spooky victorian, friendly rounded sans for a kids app, 90s rave -script">
     <button id="imgbtn" title="Find fonts that match an image (or drop one anywhere)">Search by image</button>
@@ -170,7 +172,7 @@ function summarise(extra = "") {
   const n = state.results.length;
   const lib = m ? `${m.families} families · ${m.tagged} tagged` : "";
   const q = $("#q").value.trim() || state.imageMode;
-  $("#summary").innerHTML = `${q ? `${n} match${n === 1 ? "" : "es"}` : lib} ${extra ? "· " + extra : ""}`;
+  $("#summary").innerHTML = `${q ? `${n >= 60 ? "60+" : n} match${n === 1 ? "" : "es"}` : lib} ${extra ? "· " + extra : ""}`;
 }
 
 function render() {

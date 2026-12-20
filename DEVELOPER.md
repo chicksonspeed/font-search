@@ -1,3 +1,5 @@
+<img src="assets/brand/font-search-glass.png" alt="Font Search app icon" width="128">
+
 # Font Search: developer notes
 
 Search a local font library by mood, genre, era, style or a reference image, with no tagging by hand.
@@ -108,6 +110,12 @@ read, never changed. Only the rendered specimen images are sent to the API, neve
 uv sync --extra dev
 FONTSEARCH_TEST_FONTS=~/Library/Fonts uv run pytest
 ```
+
+## Brand assets
+
+`assets/brand/` holds the logo: `font-search-dark.svg` and `font-search-light.svg` (app-icon tile),
+`font-search-mark.svg` (mark only, transparent), and the glass app icon (`.png`, `.icns`).
+The app uses the glass icon at large sizes and the flat dark mark at 128 px and below.
 
 ## License
 

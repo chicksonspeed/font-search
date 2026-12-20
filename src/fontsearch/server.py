@@ -60,6 +60,14 @@ def create_app(cfg: config.Config | None = None, refresh_on_start: bool = False)
     def index():
         return (STATIC / "index.html").read_text()
 
+    @app.get("/icon.png")
+    def icon():
+        return FileResponse(STATIC / "icon.png", media_type="image/png", headers={"Cache-Control": "max-age=86400"})
+
+    @app.get("/icon.svg")
+    def icon_svg():
+        return FileResponse(STATIC / "icon.svg", media_type="image/svg+xml", headers={"Cache-Control": "max-age=86400"})
+
     @app.get("/api/search")
     def api_search(q: str = "", italic: bool = False, variable: bool = False, mono: bool = False,
                    swedish: bool = False, script: str | None = None, min_weight: int | None = None,

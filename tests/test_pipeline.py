@@ -174,3 +174,15 @@ def test_refresh_without_key(env, monkeypatch):
     assert snap["state"] == "idle"
     untagged = con.execute("SELECT COUNT(*) FROM families WHERE needs_tags = 1").fetchone()[0]
     assert (untagged == 0) or ("API key" in snap["message"])
+
+
+def test_image_style_query_is_selective(env):
+    """An image gives many tags; fonts sharing one common tag must not all count as matches."""
+    _, con, _ = env
+    total = con.execute("SELECT COUNT(*) FROM families").fetchone()[0]
+    facets = {"classification": ["display", "decorative"], "mood": ["spooky", "playful", "bold"],
+              "era": ["timeless"], "genre": ["horror", "halloween", "poster"],
+              "features": ["dripping", "caps-only", "heavy"]}
+    res = search.search(con, "", facets=facets, limit=200, semantic=False)
+    assert res[0].name == "Creepster"
+    assert len(res) < total / 2

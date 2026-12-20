@@ -1,3 +1,5 @@
+<img src="assets/brand/font-search-glass.png" alt="Font Search app icon" width="128">
+
 # Font Search: user guide
 
 This guide is written in ASD-STE100 Simplified Technical English.

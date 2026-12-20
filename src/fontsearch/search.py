@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 import sqlite3
 from dataclasses import dataclass, field
@@ -108,11 +109,17 @@ def search(con: sqlite3.Connection, text: str = "", facets: dict[str, list[str]]
            filters: Filters | None = None, limit: int = 40, semantic: bool = True) -> list[Result]:
     filters = filters or Filters()
     wanted, excluded, leftover = parse(text or "")
+    # How much each requested value matters: words typed count fully; for an image, the
+    # values listed first in each facet are the ones the model was surest about.
+    qweight: dict[str, float] = {v: 1.0 for v in wanted}
     for vals in (facets or {}).values():
-        for v in vals:
+        for i, v in enumerate(vals):
             v = normalise(v)
-            if v and v not in wanted and v not in excluded:
-                wanted.append(v)
+            if v and v not in excluded:
+                qweight[v] = max(qweight.get(v, 0.0), 1.0 / (1 + 0.25 * i))
+                if v not in wanted:
+                    wanted.append(v)
+    broad = bool(facets) or len(wanted) >= 3
 
     where, args = filters.sql()
     fams = {r["id"]: r for r in con.execute(f"SELECT * FROM families WHERE {where}", args)}
@@ -132,6 +139,14 @@ def search(con: sqlite3.Connection, text: str = "", facets: dict[str, list[str]]
         lst.append(r["value"])
         lookup.setdefault(r["family_id"], {}).setdefault(r["value"], (r["facet"], len(lst) - 1))
 
+    # Common tags ("display", "headline") say little; rare ones ("dripping") say a lot.
+    df: dict[str, int] = {}
+    for vals in lookup.values():
+        for v in vals:
+            df[v] = df.get(v, 0) + 1
+    n = max(len(fams), 1)
+    idf = {v: max(0.15, math.log((n + 1) / (df.get(v, 0) + 1))) for v in wanted}
+
     kw = _fts(con, leftover)
     sims: dict[int, float] = {}
     if semantic and text.strip() and embed.available():
@@ -150,7 +165,7 @@ def search(con: sqlite3.Connection, text: str = "", facets: dict[str, list[str]]
         for v in wanted:
             if v in mine:
                 facet, rank = mine[v]
-                score += FACET_WEIGHT.get(facet, 1.0) / (1 + 0.35 * rank)
+                score += FACET_WEIGHT.get(facet, 1.0) / (1 + 0.35 * rank) * idf[v] * qweight.get(v, 1.0)
                 matched.append(v)
         if fid in kw:
             score += 2.5 * kw[fid]
@@ -172,8 +187,12 @@ def search(con: sqlite3.Connection, text: str = "", facets: dict[str, list[str]]
     if browsing:
         results.sort(key=lambda r: r.name.lower())
     else:
-        # Families matching more of the requested values first, then by score.
-        results.sort(key=lambda r: (-len(r.matched), -r.score, r.name.lower()))
+        results.sort(key=lambda r: (-r.score, r.name.lower()))
+        if broad and results:
+            # Many requested values: keep only fonts reasonably close to the best match,
+            # instead of every font that shares one common tag.
+            cutoff = results[0].score * 0.45
+            results = [r for r in results if r.score >= cutoff]
     results = results[:limit]
     _attach_preview_styles(con, results)
     return results

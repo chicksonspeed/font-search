@@ -41,7 +41,7 @@ fi
 # ------------------------------------------------------------------ 2. Font Search
 step "Step 2 of 6: Install Font Search"
 "$FS" stop >/dev/null 2>&1
-uv tool install --force --quiet "$DIR" || fail "Could not install Font Search."
+uv tool install --force --reinstall --quiet "$DIR" || fail "Could not install Font Search."
 ok "Font Search is installed."
 
 # ------------------------------------------------------------------ 3. API key

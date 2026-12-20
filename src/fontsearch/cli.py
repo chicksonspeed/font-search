@@ -351,28 +351,24 @@ def cmd_check_key(a):
 
 
 def cmd_make_icon(a):
-    """Draw the app icon (used by the installer)."""
-    from PIL import Image, ImageDraw, ImageFont
-    size = 1024
-    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    d.rounded_rectangle((90, 90, size - 90, size - 90), radius=190, fill=(59, 91, 219, 255))
-    font = None
-    for cand in ("/System/Library/Fonts/Supplemental/Georgia.ttf", "/System/Library/Fonts/NewYork.ttf",
-                 "/Library/Fonts/Georgia.ttf"):
-        try:
-            font = ImageFont.truetype(cand, 430)
-            break
-        except OSError:
-            continue
-    font = font or ImageFont.load_default(size=430)
-    box = d.textbbox((0, 0), "Aa", font=font)
-    w, h = box[2] - box[0], box[3] - box[1]
-    d.text(((size - w) / 2 - box[0] - 40, (size - h) / 2 - box[1] - 70), "Aa", font=font, fill="white")
-    # small magnifier, bottom right
-    d.ellipse((640, 660, 770, 790), outline="white", width=30)
-    d.line((752, 772, 830, 850), fill="white", width=40)
-    img.save(a.path, sizes=[(16, 16), (32, 32), (64, 64), (128, 128), (256, 256), (512, 512), (1024, 1024)])
+    """Write the app icon (used by the installer): the glass icon at large sizes,
+    the flat mark at 128 px and below, where glass detail turns to mush."""
+    import shutil, subprocess, tempfile
+    from PIL import Image
+    static = Path(__file__).parent / "static"
+    glass = Image.open(static / "icon.png").convert("RGBA")
+    flat = Image.open(static / "icon-flat.png").convert("RGBA")
+    pick = lambda px: (glass if px >= 256 else flat).resize((px, px), Image.LANCZOS)
+    if shutil.which("iconutil"):
+        with tempfile.TemporaryDirectory() as tmp:
+            iconset = Path(tmp) / "icon.iconset"
+            iconset.mkdir()
+            for pt in (16, 32, 128, 256, 512):
+                pick(pt).save(iconset / f"icon_{pt}x{pt}.png")
+                pick(pt * 2).save(iconset / f"icon_{pt}x{pt}@2x.png")
+            subprocess.run(["iconutil", "-c", "icns", "-o", a.path, str(iconset)], check=True)
+    else:  # not macOS: one image for every size
+        glass.save(a.path)
     print(a.path)
 
 
