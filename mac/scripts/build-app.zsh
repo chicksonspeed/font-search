@@ -11,7 +11,7 @@ set -euo pipefail
 setopt null_glob
 cd "${0:A:h}/.."
 
-VERSION="0.2.0"
+VERSION="1.0.0"
 PYVER="3.12"
 APP="build/Font Search.app"
 ENGINE="$APP/Contents/Resources/engine"
