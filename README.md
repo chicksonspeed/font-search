@@ -144,3 +144,7 @@ Font Search keeps its data in this folder:
 `~/Library/Application Support/FontSearch`
 
 Do not delete this folder. If you delete it, Font Search forgets all of the AI descriptions, and you must pay for them again.
+
+## 12. License
+
+Font Search is free software under the MIT license. See the LICENSE file.

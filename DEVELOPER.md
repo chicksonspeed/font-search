@@ -108,3 +108,7 @@ read, never changed. Only the rendered specimen images are sent to the API, neve
 uv sync --extra dev
 FONTSEARCH_TEST_FONTS=~/Library/Fonts uv run pytest
 ```
+
+## License
+
+MIT. See [LICENSE](LICENSE).

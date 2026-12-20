@@ -3,6 +3,8 @@ name = "fontsearch"
 version = "0.1.0"
 description = "Search a local font library by mood, genre, era, style or a reference image. AI tags each family once; search runs locally."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = [
     "fonttools[woff]>=4.50",
