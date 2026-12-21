@@ -136,7 +136,7 @@ FONTSEARCH_TEST_FONTS=~/Library/Fonts uv run pytest
 
 ## Brand assets
 
-`assets/brand/` holds the logotype (`font-search-logotype.svg`, the animated `font-search-logotype-sweep.svg`, and `-light` versions for dark backgrounds), the logo: `font-search-dark.svg` and `font-search-light.svg` (app-icon tile),
+`assets/brand/` holds the logotype (`font-search-logotype.svg`, the animated `font-search-logotype-animated.svg`, and `-light` versions for dark backgrounds), the logo: `font-search-dark.svg` and `font-search-light.svg` (app-icon tile),
 `font-search-mark.svg` (mark only, transparent), and the glass app icon (`.png`, `.icns`).
 The app uses the glass icon at large sizes and the flat dark mark at 128 px and below.
 

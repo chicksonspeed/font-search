@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/font-search-logotype-sweep-light.svg">
-    <img src="assets/brand/font-search-logotype-sweep.svg" alt="Font Search: find fonts by mood, style or reference" width="640">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/font-search-logotype-animated-light.svg">
+    <img src="assets/brand/font-search-logotype-animated.svg" alt="Font Search: find fonts by mood, style or reference" width="640">
   </picture>
 </p>
 
