@@ -24,7 +24,7 @@ fontsearch serve --open        # web app with live previews
 ## Mac app
 
 `mac/` is the SwiftUI app. It bundles its own Python and this engine, so users install one app from a
-DMG and never see Terminal (README.md). The app starts the engine as a child process
+DMG and never see Terminal ([user guide](docs/USER-GUIDE.md)). The app starts the engine as a child process
 (`python -m fontsearch.cli serve --refresh`), keeps the API key in the Keychain and passes it in the
 environment, and stops the engine when it quits.
 
@@ -36,7 +36,7 @@ scripts/build-app.zsh --dmg                 # plus mac/build/Font-Search-<versio
 ```
 
 The app is signed ad hoc, not with a Developer ID, so on another Mac it must be approved once under
-Privacy & Security (README.md, section 4). Apple Silicon only for now.
+Privacy & Security ([user guide](docs/USER-GUIDE.md), section 4). Apple Silicon only for now.
 
 ### Updates and releases
 
@@ -89,7 +89,7 @@ Needs [uv](https://docs.astral.sh/uv/) (`brew install uv`).
 
 ```zsh
 cd ~/Projects/font-search
-uv tool install --editable .            # puts `fontsearch` on your PATH (README.md has the non-developer steps)
+uv tool install --editable .            # puts `fontsearch` on your PATH (docs/USER-GUIDE.md has the non-developer steps)
 # optional: local semantic search ("creepy" also finds "horror"), ~130 MB model on first use
 uv tool install --editable '.[semantic]' --force
 ```
