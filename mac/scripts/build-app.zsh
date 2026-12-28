@@ -11,7 +11,7 @@ set -euo pipefail
 setopt null_glob
 cd "${0:A:h}/.."
 
-VERSION="1.0.0"
+VERSION="${FS_VERSION:-1.1.0}"   # FS_VERSION=1.1.1 ./scripts/build-app.zsh builds another version (tests)
 PYVER="3.12"
 APP="build/Font Search.app"
 ENGINE="$APP/Contents/Resources/engine"
@@ -111,7 +111,9 @@ if [[ " $* " == *" --dmg "* ]]; then
   rm -f "$DMG"
   hdiutil create -quiet -volname "Font Search" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
   rm -rf "${STAGE:h}"
-  du -sh "$DMG"
+  # The in-app updater only installs a DMG whose SHA-256 matches; publish this file next to it.
+  ( cd build && shasum -a 256 "${DMG:t}" > "${DMG:t}.sha256" )
+  du -sh "$DMG"; cat "$DMG.sha256"
 else
   print "Skipped (add --dmg)"
 fi

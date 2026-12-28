@@ -110,6 +110,9 @@ final class Engine {
         }
     }
 
+    /// The engine process this app started, if any (the updater waits for it to stop).
+    var childPID: Int32? { child.map { $0.processIdentifier } }
+
     /// Stop the engine if this app started it.
     func shutdown() {
         if let child, child.isRunning { child.interrupt() }

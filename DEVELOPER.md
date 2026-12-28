@@ -38,6 +38,43 @@ scripts/build-app.zsh --dmg                 # plus mac/build/Font-Search-<versio
 The app is signed ad hoc, not with a Developer ID, so on another Mac it must be approved once under
 Privacy & Security (README.md, section 4). Apple Silicon only for now.
 
+### Updates and releases
+
+The app updates itself from GitHub releases (`Updater.swift`, `UpdateBar.swift`). At launch (after 4 s)
+and every 6 hours it reads `https://api.github.com/repos/chicksonspeed/font-search/releases/latest`
+(unauthenticated; drafts and pre-releases are ignored). If `tag_name` is newer than
+`CFBundleShortVersionString`, a bar at the top of the window offers **Yes, Install** / **Later**
+(Later hides it for 24 hours; Settings and *Font Search › Check for Updates…* check on demand).
+
+Installing downloads the `Font-Search-*.dmg` asset and refuses it unless:
+- its SHA-256 equals the asset's `digest` from the GitHub API, or the `<dmg>.sha256` file next to it;
+- the app inside has the same bundle id, a higher version, and passes `codesign --verify --deep --strict`.
+
+Then a small zsh helper waits for the app and the engine it started to quit, moves the old bundle aside,
+moves the new one into place, opens it, and removes the download (log:
+`~/Library/Application Support/FontSearch/update.log`). If the swap fails it puts the old app back. If the
+app's folder isn't writable, the bar offers the download page instead. Data is untouched; the engine migrates
+`index.db` itself on first start.
+
+Because the build is ad-hoc signed, macOS treats each version as a new app: expect the Keychain prompt for
+the API key and the folder-access prompt (e.g. Downloads) once after each update. A Developer ID signature
+would remove both.
+
+To publish a release:
+
+```zsh
+cd mac
+./scripts/build-app.zsh --dmg            # VERSION in the script; writes build/Font-Search-<v>.dmg and .dmg.sha256
+gh release create v<version> build/Font-Search-<v>.dmg build/Font-Search-<v>.dmg.sha256 --title "Font Search <v>" --notes-file notes.md
+```
+
+The asset name must start with `Font-Search` and end in `.dmg`. Also bump `version` in `pyproject.toml`.
+
+To test the updater without GitHub, build a second version with `FS_VERSION=1.1.1 ./scripts/build-app.zsh --dmg`,
+serve a JSON file shaped like the GitHub release (with `digest`) from `python3 -m http.server`, and start the
+older app with `--args -updateFeedURL http://127.0.0.1:<port>/latest.json` (`-updateInstallNow YES` presses
+Install for you).
+
 ## Command line and web app
 
 `Install Font Search.command` is the older Terminal-based installer for the command line tool and the

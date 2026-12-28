@@ -8,8 +8,16 @@ struct ContentView: View {
     @AppStorage("appearance") private var appearance: Appearance = .system
 
     var body: some View {
+        VStack(spacing: 0) {
+            if Updater.shared.showBar { UpdateBar().transition(.move(edge: .top).combined(with: .opacity)) }
+            main
+        }
+        .animation(.easeOut(duration: 0.25), value: Updater.shared.showBar)
+    }
+
+    private var main: some View {
         @Bindable var model = model
-        NavigationSplitView(columnVisibility: $columns) {
+        return NavigationSplitView(columnVisibility: $columns) {
             SidebarView()
                 .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 280)
         } detail: {

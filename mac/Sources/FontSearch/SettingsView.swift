@@ -42,6 +42,7 @@ struct SettingsView: View {
                 FolderList()
                 Button("Look for New Fonts") { model.rescan() }
             }
+            UpdateSettings()
             Section("Look") {
                 Picker("Appearance", selection: $appearance) {
                     ForEach(Appearance.allCases) { Text($0.label).tag($0) }

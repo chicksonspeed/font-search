@@ -22,6 +22,9 @@ struct FontSearchApp: App {
         .windowResizability(.contentMinSize)
         .windowToolbarStyle(.unified(showsTitle: false))
         .commands {
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…") { Task { await Updater.shared.check(manual: true) } }
+            }
             CommandGroup(after: .newItem) {
                 Button("Search by Image…") { openImagePanel(model) }
                     .keyboardShortcut("o", modifiers: [.command])

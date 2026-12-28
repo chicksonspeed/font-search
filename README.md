@@ -204,6 +204,20 @@ To add a font folder:
 2. In "Font folders", click "Add folder…".
 3. Select the folder and click "Add".
 
+### Updates
+
+Font Search looks for a new version when it starts, and then every 6 hours. When there is a new version, a bar shows at the top of the window: "New update available. Install now?"
+
+- To install the update, click "Yes, Install". Font Search downloads the update, makes sure that the file is correct, and then starts again. Your fonts, tags and settings do not change.
+- To install the update at a different time, click "Later". The bar comes back after 24 hours.
+- To see what is new, click "What's new".
+- To look for an update yourself, click "Font Search" in the menu bar, then click "Check for Updates".
+- To stop the automatic check, open Settings and set "Check for updates automatically" to off.
+
+After an update, macOS can ask again if Font Search can use your API key and your font folders. Click "Always Allow" and "Allow".
+
+NOTE: Font Search 1.0.0 cannot update itself. To get version 1.1.0, install it one time from the download page (section 4). After that, Font Search updates itself.
+
 ## 8. Problems and solutions
 
 | Problem | Solution |
@@ -214,6 +228,7 @@ To add a font folder:
 | The search shows no results. | Use fewer words, or a different word with the same meaning. Click "Browse tags" to see the words that Font Search knows. Or teach the word to Font Search (section 6). |
 | Vibe Search says "Can't reach Anthropic". | Make sure that your Mac has an internet connection, then click "Try Again". Font Search shows usual results while there is a problem. |
 | Vibe Search says that a requirement stops all results. | Remove that requirement from the search, for example "only variable fonts". |
+| The update bar says that the update cannot be installed. | Click "Open Download Page" and install the new version as in section 4. |
 | Vibe Search does not start when you push Return. | Make sure that the mode is "Auto" or "Vibe". In "Auto", Font Search uses Vibe Search only when you describe a world. In "Vibe", it always does. |
 | Many fonts show in a plain font, not in their own font. | macOS can ask if Font Search can read the folder with the fonts, for example "Downloads". Click "Allow". |
 | One font shows in a plain font, not in its own font. | The font file has a problem. Font Search cannot show that font. |

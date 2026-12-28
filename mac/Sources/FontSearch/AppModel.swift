@@ -118,6 +118,8 @@ final class AppModel {
             }
             await loadFolders()
             vibeSettings = library?.vibe
+            Updater.shared.enginePID = engine.childPID
+            Updater.shared.start()
             // For checking the app without clicking: open -a "Font Search" --args -initialQuery "spooky"
             if let q = UserDefaults.standard.string(forKey: "initialQuery") { query = q }
             if let p = UserDefaults.standard.string(forKey: "initialImage") { takeImage(url: URL(fileURLWithPath: p)) }
