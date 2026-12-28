@@ -33,7 +33,8 @@ struct ContentView: View {
                     .inspectorColumnWidth(min: 280, ideal: 330, max: 420)
             }
         }
-        .searchable(text: $model.query, placement: .toolbar, prompt: "Describe it: spooky victorian, friendly rounded sans…")
+        .searchable(text: $model.query, placement: .toolbar, prompt: "Describe it: spooky victorian, or a luxury hotel run by vampires")
+        .onSubmit(of: .search) { model.submitSearch() }
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 Button { openImagePanel(model) } label: { Label("Search by Image", systemImage: "photo") }
@@ -57,6 +58,10 @@ struct ContentView: View {
         .sheet(isPresented: $model.showSetup) {
             SetupView().environment(model)
         }
+        .sheet(isPresented: $model.showTags) {
+            TagsView().environment(model)
+        }
+        .vibeConsent(model)
         .alert("Font Search", isPresented: Binding(get: { model.notice != nil }, set: { if !$0 { model.notice = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {

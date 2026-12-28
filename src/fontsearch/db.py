@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS families (
@@ -103,7 +103,35 @@ CREATE TABLE IF NOT EXISTS batches (
 
 CREATE VIRTUAL TABLE IF NOT EXISTS fts USING fts5(
     name, tags, description, extra,
-    tokenize = 'unicode61 remove_diacritics 2'
+    tokenize = 'porter unicode61 remove_diacritics 2'
+);
+
+-- The user's own words, each standing for a set of tags across the whole library.
+CREATE TABLE IF NOT EXISTS keywords (
+    word            TEXT PRIMARY KEY,           -- normalised
+    tag_values      TEXT NOT NULL,              -- JSON list of tag values
+    created_at      TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+    key             TEXT PRIMARY KEY,
+    value           TEXT
+);
+
+-- Validated Vibe Search interpretations (never ranked results: those are recomputed).
+CREATE TABLE IF NOT EXISTS vibe_cache (
+    key             TEXT PRIMARY KEY,
+    created_at      TEXT DEFAULT CURRENT_TIMESTAMP,
+    query           TEXT,
+    payload         TEXT NOT NULL
+);
+
+-- Recent Vibe searches, only kept when search history is on.
+CREATE TABLE IF NOT EXISTS vibe_history (
+    id              INTEGER PRIMARY KEY,
+    at              TEXT DEFAULT CURRENT_TIMESTAMP,
+    query           TEXT NOT NULL,
+    session         TEXT NOT NULL
 );
 """
 
@@ -113,9 +141,39 @@ def connect(path: Path) -> sqlite3.Connection:
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA foreign_keys = ON")
     con.execute("PRAGMA journal_mode = WAL")
+    old = con.execute("SELECT sql FROM sqlite_master WHERE name = 'fts'").fetchone()
     con.executescript(SCHEMA)
+    if old and "porter" not in (old[0] or ""):
+        _rebuild_fts(con)
     con.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
     return con
+
+
+def _rebuild_fts(con: sqlite3.Connection) -> None:
+    """Version 2 stems words in the keyword index ("drivers" finds "driver"). Rebuild it once."""
+    con.execute("DROP TABLE fts")
+    con.executescript(SCHEMA)
+    for (fid,) in con.execute("SELECT id FROM families").fetchall():
+        refresh_fts(con, fid)
+    con.commit()
+
+
+def get_setting(con: sqlite3.Connection, key: str, default=None):
+    import json
+    r = con.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+    return default if r is None else json.loads(r[0])
+
+
+def set_setting(con: sqlite3.Connection, key: str, value) -> None:
+    import json
+    con.execute("INSERT INTO settings(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                (key, json.dumps(value)))
+    con.commit()
+
+
+def keywords(con: sqlite3.Connection) -> dict[str, list[str]]:
+    import json
+    return {r[0]: json.loads(r[1]) for r in con.execute("SELECT word, tag_values FROM keywords ORDER BY word")}
 
 
 def active_tags(con: sqlite3.Connection, family_id: int) -> dict[str, list[str]]:

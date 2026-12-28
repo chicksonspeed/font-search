@@ -34,6 +34,18 @@ struct FontSearchApp: App {
                 Divider()
                 Button("Look for New Fonts") { model.rescan() }
                     .keyboardShortcut("r", modifiers: [.command])
+                Button("Browse Tags…") { model.showTags = true }
+                    .keyboardShortcut("t", modifiers: [.command, .shift])
+            }
+            CommandMenu("Search") {
+                Picker("Mode", selection: Binding(get: { model.mode }, set: { model.mode = $0 })) {
+                    ForEach(SearchMode.allCases) { Text($0.label).tag($0) }
+                }
+                Button("Interpret with Vibe Search") { model.runVibe(model.query) }
+                    .keyboardShortcut(.return, modifiers: [.command])
+                    .disabled(model.query.isEmpty)
+                Button("Search Literally") { model.leaveVibe() }
+                    .disabled(model.vibe == nil)
             }
         }
 

@@ -96,10 +96,54 @@ fontsearch batch collect                 # apply the batch results
 - Filters: `--italic`, `--variable`, `--mono`, `--swedish` (has åäö), `--script cyrillic`,
   `--min-weight 800` (has a black weight), `--max-weight 200` (has a thin weight).
 - `--json` prints machine-readable results.
+- `fontsearch tags` lists every tag with how many fonts carry it, the library's free-form tags and
+  your keywords. `fontsearch keyword add pastel cute dreamy rounded` teaches a word for the whole
+  library (stored in `index.db`, no AI, no retagging); `keyword list` / `keyword remove pastel`.
 
 `fontsearch open` starts the web app in the background (port 5791 or the next free one) and opens the browser;
 `fontsearch serve --open` runs it in the foreground instead. Either way you get live previews,
 tag editing, and image search by dropping or pasting an image anywhere on the page.
+
+## Vibe Search
+
+`fontsearch vibe "a luxury hotel run by vampires"` (or Return in the app) asks Claude once for a
+creative brief and three directions, validates the answer, and ranks the library locally for each
+direction. `--refine "make it more expensive"` refines it, `--regenerate` bypasses the cache, `--json`
+prints the whole session. The first run shows the privacy notice; `--yes` accepts it.
+
+| Layer | Module | Notes |
+| --- | --- | --- |
+| Intent | `vibe.detect_intent` | Local. Vocabulary coverage, installed family names, connecting phrases ("run by", "if", "feels like"), scene words vs style words, combined moods. Length alone never decides. |
+| Interpretation | `vibe_prompt.py`, `vibe.call_model` | One request: brief + 3 directions through a tool schema. The current vocabulary and the library's common free-form tags are sent; font names, paths and history never are. Model: `vibe_model` in `config.toml` (default `claude-sonnet-5-5`). |
+| Validation | `vibe_models.validate` | Pydantic models. Weights clamped to 0–1, synonyms normalised onto the vocabulary, unknown terms kept as `concepts` for text search, empty / duplicate / near-identical directions dropped. Raises when nothing usable is left. |
+| Constraints | `vibe.parse_constraints` | Hard requirements parsed locally from the user's words (italic, variable, mono, Swedish, Cyrillic/Greek, bold or heavier, lowercase, exclusions like "no script") and enforced through font metadata. Licence, kerning etc. are reported as not checkable. |
+| Ranking | `vibe.rank_direction` | Normalised components, initial weights: tags 40 %, semantic 25 %, mood 15 %, descriptions/free tags 10 %, verified file facts 10 %. Mood tags are scored separately from other tags, and the keyword part reads only descriptions and free-form tags, so nothing counts twice. Missing components (no embeddings, no mood attributes) hand their weight to the rest. Avoided tags lower the score; explicit exclusions remove fonts. |
+| Diversity | `vibe.diversify` | MMR over tag-set overlap; at most two cuts of one family line in the top 12 while good alternatives exist; a weak match never overtakes on diversity alone. "All matches" blends directions, removes duplicate families and interleaves so one direction doesn't fill the first screen. |
+| Explanations | `vibe.explain` | Built from the font's matched tags, description words and file facts (weights, italics). No AI, no percentages. |
+| Sessions | `vibe_session.py` | In memory. Structured edits (weight, add, remove, avoid, lock) re-rank locally. Refinements send the current interpretation, the newest instruction and at most four earlier ones; locked and user-added tags and removals survive. Undo/redo (30 steps) and reset to the first interpretation. |
+| Cache | `vibe_cache` table | Validated raw answers keyed on normalised query, refinement context, model, `PROMPT_VERSION`, vocabulary version and options. Results are never cached: a changed library is re-ranked. |
+
+Settings live in the `settings` table: `vibe_enabled`, `vibe_consent`, `vibe_cache`, `vibe_history`
+(off by default; when on, recent Vibe searches go to `vibe_history`). Ordinary searches never call the AI.
+
+API (all writes need the `X-Font-Search: 1` header; endpoints are thread-pooled so Claude never blocks
+the event loop): `GET /api/vibe/intent`, `POST /api/vibe/interpret`, `/refine`, `/regenerate`,
+`/search` (local edits and filter changes), `/undo`, `/redo`, `/reset`, `/keyword`, `GET|POST /api/vibe/settings`,
+`POST /api/vibe/cache/clear`, `GET /api/vocab`, `GET|POST /api/keywords`, `POST /api/keywords/delete`.
+Every Vibe answer carries the `request_id` it was sent with, so the app drops stale answers. When Claude
+can't be used (no key, offline, rate limit, timeout, malformed answer, consent missing, turned off) the
+interpret endpoint returns `ok: false`, the reason, and ordinary local results.
+
+Benchmark: `tests/vibe_benchmark.json` holds 60 queries in 10 categories. `fontsearch vibe-bench` checks
+the local intent detector against all of them; `fontsearch vibe-bench --live --report out.json` also asks
+Claude (paid, one request per query) and scores three directions, distinctness, expected characteristics,
+avoided values, requirements and whether every direction finds fonts in your library.
+
+### Migration
+
+None needed. On first start the engine adds the new tables and rebuilds the keyword index with word
+stemming (a few seconds, from data already in `index.db`). Fonts are not described again. The app expects
+engine API version 3 and starts its own bundled engine if an older one is running.
 
 ## Fixing tags
 
@@ -124,7 +168,8 @@ read, never changed. Only the rendered specimen images are sent to the API, neve
 | scan | fontTools reads each file's names, weights, widths, italics, variable axes and character coverage, and groups files into families |
 | specimens | Pillow renders one PNG per family: alphabet, numbers, åäö, a sentence, plus the lightest, heaviest and italic styles |
 | tag | Claude Haiku returns tags through a strict schema; values outside the vocabulary are kept as free "extra" tags |
-| search | vocabulary + synonym matching, an SQLite FTS5 keyword index, and optional local embeddings, blended into one score |
+| search | vocabulary + ~800 everyday words (`lexicon.py`), the library's own free-form tags, your keywords, simple stemming, an SQLite FTS5 keyword index, and optional local embeddings, blended into one score |
+| vibe | one Claude request turns a description into a brief and three weighted directions; ranking, constraints and explanations stay local |
 | image | Claude Sonnet describes the type in (or suited to) the image in the same vocabulary, then the normal search runs |
 
 ## Development
@@ -133,6 +178,10 @@ read, never changed. Only the rendered specimen images are sent to the API, neve
 uv sync --extra dev
 FONTSEARCH_TEST_FONTS=~/Library/Fonts uv run pytest
 ```
+
+`tests/test_vibe.py` needs no font files and makes no API calls: it builds a synthetic library in
+SQLite and uses a fake Anthropic client. `tests/test_pipeline.py` needs a folder with the Google Fonts
+it lists (it skips otherwise).
 
 ## Brand assets
 

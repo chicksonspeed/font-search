@@ -189,6 +189,178 @@ def cmd_image(a):
     _print_results(results, a.json)
 
 
+def cmd_tags(a):
+    """Every searchable tag, with how many fonts carry it."""
+    from .vocab import FACETS, SYNONYMS
+    cfg, con = _open()
+    counts = {(r[0], r[1]): r[2] for r in con.execute(
+        "SELECT facet, value, COUNT(DISTINCT family_id) FROM tags WHERE removed = 0 GROUP BY facet, value")}
+    for facet, vals in FACETS.items():
+        print(f"\n{facet}")
+        print("  " + ", ".join(f"{v} ({counts.get((facet, v), 0)})" for v in vals))
+    extra = sorted(((v, n) for (f, v), n in counts.items() if f == "extra" and n >= 2), key=lambda x: -x[1])
+    if extra:
+        print("\nfree-form tags in your library (2+ fonts)")
+        print("  " + ", ".join(f"{v} ({n})" for v, n in extra[: a.limit]))
+    kws = db.keywords(con)
+    if kws:
+        print("\nyour keywords")
+        for k, v in kws.items():
+            print(f"  {k} -> {', '.join(v)}")
+    print(f"\n{len(SYNONYMS)} everyday words are also understood (see vocab.py and lexicon.py).")
+
+
+def cmd_keyword(a):
+    """Teach a word for the whole library: fontsearch keyword add chrome-daddy heavy extended sporty."""
+    import json as _json
+    from .vocab import ALL_VALUES, normalise
+    cfg, con = _open()
+    if a.action == "list":
+        for k, v in db.keywords(con).items():
+            print(f"{k} -> {', '.join(v)}")
+        return
+    word = normalise(a.word or "")
+    if not word:
+        sys.exit("Give the word.")
+    if a.action == "remove":
+        con.execute("DELETE FROM keywords WHERE word = ?", (word,))
+        con.commit()
+        print(f"Removed '{word}'.")
+        return
+    known = search.build_index(con).known_extra
+    vals = [normalise(v) for v in a.values if normalise(v) in ALL_VALUES or normalise(v) in known]
+    bad = [v for v in a.values if normalise(v) not in vals]
+    if not vals:
+        sys.exit("None of those are tags. Run `fontsearch tags` to see them.")
+    con.execute("INSERT INTO keywords(word, tag_values) VALUES (?, ?) ON CONFLICT(word) DO UPDATE SET "
+                "tag_values = excluded.tag_values", (word, _json.dumps(vals)))
+    con.commit()
+    print(f"'{word}' now means: {', '.join(vals)}" + (f"  (skipped: {', '.join(bad)})" if bad else ""))
+
+
+def cmd_vibe(a):
+    """Interpret a description with Claude and rank the library for each creative direction."""
+    from . import vibe, vibe_session
+    cfg, con = _open()
+    query = " ".join(a.query)
+    st = vibe_session.settings(con)
+    if not st["vibe_consent"]:
+        print(vibe_session.PRIVACY_NOTICE)
+        if a.yes or input("Continue? [y/N] ").strip().lower() == "y":
+            vibe_session.update_settings(con, {"vibe_consent": True})
+        else:
+            sys.exit("Not sent.")
+    intent = vibe.detect_intent(query, con=con)
+    print(f"Intent: {intent.mode} ({', '.join(intent.reasons) or 'covered by tags'})")
+    try:
+        s = vibe_session.start(cfg, con, query, _filters(a), regenerate=a.regenerate)
+        if a.refine:
+            vibe_session.refine(cfg, con, s, a.refine)
+    except vibe.VibeError as e:
+        sys.exit(f"{e} [{e.code}]")
+    out = vibe_session.results(con, s, limit=a.limit)
+    if a.json:
+        print(json.dumps(out, indent=2, ensure_ascii=False))
+        return
+    i = out["interpretation"]
+    print(f"\n{i['vibe_prompt']}\n" + (f"\n{i['summary']}" if i["summary"] else "") + ("  (cached)" if out["cached"] else ""))
+    if out["constraints"]["applied"] or out["constraints"]["unsupported"]:
+        print("Requirements: " + "; ".join(out["constraints"]["applied"]) +
+              ("  Not checked: " + "; ".join(out["constraints"]["unsupported"]) if out["constraints"]["unsupported"] else ""))
+    for d in out["directions"]:
+        wants = ", ".join(f"{x['value']} {x['weight']:.1f}" for x in d["attributes"] if x["kind"] == "want")
+        avoid = ", ".join(x["value"] for x in d["attributes"] if x["kind"] == "avoid")
+        print(f"\n== {d['title']}: {d['description']}\n   wants: {wants}" + (f"\n   avoids: {avoid}" if avoid else ""))
+        for n, r in enumerate(d["results"][:8], 1):
+            print(f"   {n:>2}. {r['name']}  — {r['why']}")
+    if out.get("empty_reason"):
+        print("\n" + out["empty_reason"])
+
+
+def cmd_vibe_bench(a):
+    """Benchmark: local intent detection for every query; with --live, Claude's directions too (paid)."""
+    from . import vibe, vibe_session
+    from .search import build_index
+    cfg, con = _open()
+    bench = json.loads(Path(a.file).read_text())["queries"] if a.file else \
+        json.loads((Path(__file__).resolve().parents[2] / "tests" / "vibe_benchmark.json").read_text())["queries"]
+    idx = build_index(con)
+    rows, intent_ok = [], 0
+    for b in bench:
+        i = vibe.detect_intent(b["query"], idx)
+        ok = i.mode == b["mode"]
+        intent_ok += ok
+        rows.append({"query": b["query"], "category": b["category"], "intent": i.mode, "intent_ok": ok})
+    print(f"Intent detection: {intent_ok}/{len(bench)} as expected")
+    for r in rows:
+        if not r["intent_ok"]:
+            print(f"  expected other mode: {r['query']}  (got {r['intent']})")
+    if not a.live:
+        return
+    vibe_session.update_settings(con, {"vibe_consent": True})
+    live = [b for b in bench if b["mode"] == "vibe"][: a.limit]
+    print(f"\nInterpreting {len(live)} queries with {cfg.vibe_model} (one request each, refinements two)...")
+    scores = []
+    for b in live:
+        r = {"query": b["query"] + (f"  → {b['refine']}" if b.get("refine") else ""), "category": b["category"]}
+        try:
+            s = vibe_session.start(cfg, con, b["query"], search.Filters(), regenerate=a.fresh)
+            if b.get("refine"):
+                vibe_session.refine(cfg, con, s, b["refine"])
+            out = vibe_session.results(con, s)
+        except vibe.VibeError as e:
+            r["error"] = str(e)
+            scores.append(r)
+            print(f"  ERROR {b['query']}: {e}")
+            continue
+        dirs = out["directions"]
+        wanted = [{x["value"] for x in d["attributes"] if x["kind"] == "want"} for d in dirs]
+        union = set().union(*wanted) if wanted else set()
+        sims = [len(x & y) / max(len(x | y), 1) for i, x in enumerate(wanted) for y in wanted[i + 1:]]
+        expect = set(b.get("expect", []))
+        r.update({
+            "directions": [d["title"] for d in dirs],
+            "three_directions": len(dirs) == 3,
+            "distinct": (max(sims) if sims else 0) < 0.6,
+            "max_overlap": round(max(sims), 2) if sims else 0,
+            "expected_hit": round(len(union & expect) / max(min(len(expect), 3), 1), 2) if expect else None,
+            "avoid_respected": not (set(b.get("avoid", [])) & union),
+            "every_direction_has_results": all(d["results"] for d in dirs),
+            "results": len(out["results"]),
+            "constraints_ok": _bench_constraints(con, out, b.get("constraints")),
+        })
+        scores.append(r)
+        flag = "ok " if r["three_directions"] and r["distinct"] and (r["expected_hit"] or 0) >= 0.66 \
+            and r["avoid_respected"] and r["every_direction_has_results"] and r["constraints_ok"] else "?? "
+        print(f"  {flag}{r['query'][:70]:<72} {' / '.join(r['directions'])}  hit={r['expected_hit']} overlap={r['max_overlap']}")
+    good = [s for s in scores if "error" not in s]
+    if good:
+        def share(k):
+            return sum(1 for s in good if s.get(k)) / len(good)
+        print(f"\nthree directions {share('three_directions'):.0%} · distinct {share('distinct'):.0%} · "
+              f"avoid respected {share('avoid_respected'):.0%} · every direction has results "
+              f"{share('every_direction_has_results'):.0%} · constraints held {share('constraints_ok'):.0%} · "
+              f"expected characteristics {sum((s['expected_hit'] or 0) for s in good) / len(good):.0%}")
+    if a.report:
+        Path(a.report).write_text(json.dumps({"intent": rows, "live": scores}, indent=2, ensure_ascii=False))
+        print(f"Report written to {a.report}")
+
+
+def _bench_constraints(con, out, constraints) -> bool:
+    if not constraints:
+        return True
+    for r in out["results"]:
+        if constraints.get("italic") and not r["has_italic"]:
+            return False
+        if constraints.get("swedish"):
+            if not con.execute("SELECT swedish FROM families WHERE id = ?", (r["id"],)).fetchone()[0]:
+                return False
+        for v in constraints.get("exclude", []):
+            if any(v in vals for vals in r["tags"].values()):
+                return False
+    return True
+
+
 def cmd_show(a):
     cfg, con = _open()
     fam = _family(con, a.name)
@@ -443,6 +615,21 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("path"); s.add_argument("--note", help="extra words, e.g. 'for the headline'")
     _add_filters(s); s.set_defaults(fn=cmd_image)
     s = sub.add_parser("show", help="show one family"); s.add_argument("name"); s.set_defaults(fn=cmd_show)
+    s = sub.add_parser("tags", help="list every searchable tag with font counts")
+    s.add_argument("--limit", type=int, default=150, help="free-form tags to show"); s.set_defaults(fn=cmd_tags)
+    s = sub.add_parser("keyword", help="teach a word for the whole library: keyword add <word> <tag> [<tag> ...]")
+    s.add_argument("action", choices=["add", "remove", "list"]); s.add_argument("word", nargs="?")
+    s.add_argument("values", nargs="*"); s.set_defaults(fn=cmd_keyword)
+    s = sub.add_parser("vibe", help="Vibe Search: describe a world, get three creative directions (uses Claude)")
+    s.add_argument("query", nargs="+"); s.add_argument("--refine", help="then refine it, e.g. 'make it more expensive'")
+    s.add_argument("--regenerate", action="store_true", help="ignore the cache")
+    s.add_argument("--yes", action="store_true", help="accept the privacy notice without asking")
+    _add_filters(s); s.set_defaults(fn=cmd_vibe)
+    s = sub.add_parser("vibe-bench", help="run the Vibe Search benchmark (add --live to call Claude; paid)")
+    s.add_argument("--file", help="benchmark JSON (default: tests/vibe_benchmark.json)")
+    s.add_argument("--live", action="store_true"); s.add_argument("--limit", type=int, default=100)
+    s.add_argument("--fresh", action="store_true", help="bypass the interpretation cache")
+    s.add_argument("--report", help="write a JSON report here"); s.set_defaults(fn=cmd_vibe_bench)
     s = sub.add_parser("edit", help="edit tags: fontsearch edit Lobster --add mood:retro --remove era:1950s")
     s.add_argument("name"); s.add_argument("--add", nargs="*"); s.add_argument("--remove", nargs="*")
     s.set_defaults(fn=cmd_edit)

@@ -17,6 +17,25 @@ enum Source: Hashable {
     }
 }
 
+enum SearchMode: String, CaseIterable, Identifiable {
+    case auto, literal, vibe
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .auto: "Auto"
+        case .literal: "Literal"
+        case .vibe: "Vibe"
+        }
+    }
+    var help: String {
+        switch self {
+        case .auto: "Plain searches stay on your Mac; descriptions of a whole world use Vibe Search when you press Return"
+        case .literal: "Match your words against the tags only. Nothing is sent anywhere"
+        case .vibe: "Always read the search as a creative brief, with Claude, when you press Return"
+        }
+    }
+}
+
 struct ImageQuery {
     let image: NSImage
     var reading = ""
@@ -34,7 +53,14 @@ final class AppModel {
     var phase: Phase = .connecting
     var library: Library?
 
-    var query = "" { didSet { if query != oldValue { if !query.isEmpty { image = nil }; scheduleSearch() } } }
+    var query = "" {
+        didSet {
+            guard query != oldValue else { return }
+            if !query.isEmpty { image = nil }
+            if vibe != nil, query != vibe?.query { leaveVibe(keepMode: true) }
+            scheduleSearch()
+        }
+    }
     var source: Source = .all { didSet { if source != oldValue { scheduleSearch(immediate: true) } } }
     var filters = SearchFilters() { didSet { if filters != oldValue { scheduleSearch(immediate: true) } } }
 
@@ -48,6 +74,23 @@ final class AppModel {
     var showInspector = true
     var image: ImageQuery?
     var notice: String?
+
+    // Vibe Search
+    var mode: SearchMode = SearchMode(rawValue: UserDefaults.standard.string(forKey: "searchMode") ?? "") ?? .auto {
+        didSet { UserDefaults.standard.set(mode.rawValue, forKey: "searchMode") }
+    }
+    var vibe: VibeResponse?                 // the current Vibe session, nil for plain searches
+    var vibeDirection: String?              // nil = All matches
+    var vibeBusy: String?                   // what Claude is doing right now, for the panel
+    var vibeProblem: VibeErrorInfo?         // why Vibe Search didn't run (plain results are shown instead)
+    var vibeSettings: VibeSettings?
+    var showConsent = false
+    var pendingVibe: String?
+    var intentHint: VibeIntent?
+    var understood: Understood?
+    var vibeRequest = 0                     // newest request id; older answers are ignored
+    var showTags = false
+    var teachWord: String?                  // opens the keyword editor for this word
 
     var folders: [FontFolder] = []
     var showSetup = false
@@ -74,9 +117,12 @@ final class AppModel {
                 await reloadLibrary()
             }
             await loadFolders()
+            vibeSettings = library?.vibe
             // For checking the app without clicking: open -a "Font Search" --args -initialQuery "spooky"
             if let q = UserDefaults.standard.string(forKey: "initialQuery") { query = q }
             if let p = UserDefaults.standard.string(forKey: "initialImage") { takeImage(url: URL(fileURLWithPath: p)) }
+            if UserDefaults.standard.bool(forKey: "initialVibe"), !query.isEmpty { runVibe(query) }
+            if UserDefaults.standard.bool(forKey: "initialTags") { showTags = true }
             if !UserDefaults.standard.bool(forKey: "setupDone") || (library?.total ?? 0) == 0 { showSetup = true }
             scheduleSearch(immediate: true)
             startPolling()
@@ -163,6 +209,7 @@ final class AppModel {
 
     func scheduleSearch(immediate: Bool = false) {
         guard phase == .ready, image == nil else { return }
+        if vibe != nil { rerunVibeForFilters(); return }
         searchTask?.cancel()
         let text = query
         var f = filters
@@ -178,9 +225,12 @@ final class AppModel {
             self.searching = true
             defer { self.searching = false }
             do {
-                let res = try await self.engine.search(text, filters: f)
-                guard !Task.isCancelled else { return }
+                let resp = try await self.engine.search(text, filters: f)
+                let res = resp.results
+                guard !Task.isCancelled, self.vibe == nil else { return }
+                self.understood = resp.understood
                 self.results = res
+                if !immediate { self.updateIntentHint(text) }
                 if let sel = self.selection, !res.contains(where: { $0.id == sel }) {
                     self.selection = res.first?.id
                 } else if self.selection == nil {

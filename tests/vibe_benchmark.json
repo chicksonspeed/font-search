@@ -1,0 +1,74 @@
+{
+  "about": "Creative interpretation benchmark. 'mode' is the expected local intent (no AI). 'expect' lists tag values that at least one direction should want when Claude interprets it (live run only); 'avoid' lists values no direction should want; 'constraints' are hard requirements that must hold for every result. Judge characteristics, not wording or titles.",
+  "queries": [
+    {"category": "conventional", "query": "Helvetica", "mode": "literal"},
+    {"category": "conventional", "query": "Bold condensed sans serif", "mode": "literal"},
+    {"category": "conventional", "query": "Gothic blackletter", "mode": "literal"},
+    {"category": "conventional", "query": "Elegant wedding script", "mode": "literal"},
+    {"category": "conventional", "query": "Heavy italic display", "mode": "literal"},
+    {"category": "conventional", "query": "Monospace", "mode": "literal"},
+    {"category": "conventional", "query": "1970s psychedelic", "mode": "literal"},
+    {"category": "conventional", "query": "Arial Bold", "mode": "literal"},
+    {"category": "conventional", "query": "rounded friendly sans for kids", "mode": "literal"},
+    {"category": "conventional", "query": "high contrast didone for a fashion magazine", "mode": "literal"},
+
+    {"category": "abstract emotion", "query": "the feeling of the last day of summer", "mode": "vibe", "expect": ["nostalgic", "warm", "calm", "dreamy", "romantic"]},
+    {"category": "abstract emotion", "query": "anxious but trying to look calm in a job interview", "mode": "vibe", "expect": ["serious", "minimal", "calm", "irregular", "quirky"]},
+    {"category": "abstract emotion", "query": "something that feels like getting good news", "mode": "vibe", "expect": ["playful", "friendly", "energetic", "warm"]},
+    {"category": "abstract emotion", "query": "quiet confidence that never raises its voice", "mode": "vibe", "expect": ["minimal", "sophisticated", "calm", "classic", "elegant"]},
+    {"category": "abstract emotion", "query": "a font that feels like a hangover on a sunday", "mode": "vibe", "expect": ["grungy", "irregular", "hand-drawn", "calm", "distressed"]},
+
+    {"category": "fictional scenario", "query": "A luxury hotel run by vampires", "mode": "vibe", "expect": ["luxurious", "elegant", "spooky", "victorian", "blackletter", "high-contrast"]},
+    {"category": "fictional scenario", "query": "A font suitable for gay truck drivers from South America", "mode": "vibe", "expect": ["heavy", "industrial", "playful", "signage", "sporty", "extended"]},
+    {"category": "fictional scenario", "query": "If IKEA opened a nightclub in Berlin", "mode": "vibe", "expect": ["minimal", "techno", "geometric", "rave", "industrial"]},
+    {"category": "fictional scenario", "query": "A divorced suburban mother discovering techno", "mode": "vibe", "expect": ["techno", "rave", "rounded", "friendly", "playful", "futuristic"]},
+    {"category": "fictional scenario", "query": "A tax accountant having a midlife crisis", "mode": "vibe", "expect": ["corporate", "sporty", "rebellious", "typewriter", "serious"]},
+    {"category": "fictional scenario", "query": "A pharmaceutical company from a dystopian future", "mode": "vibe", "expect": ["minimal", "cold", "technical", "futuristic", "sci-fi", "corporate"]},
+    {"category": "fictional scenario", "query": "A government agency responsible for regulating basslines", "mode": "vibe", "expect": ["corporate", "serious", "rave", "techno", "stencil", "heavy"]},
+    {"category": "fictional scenario", "query": "A font for a nightclub inside an abandoned bank", "mode": "vibe", "expect": ["classic", "distressed", "rave", "art-deco", "serif"]},
+    {"category": "fictional scenario", "query": "the menu of a diner on the moon", "mode": "vibe", "expect": ["retro-diner", "1950s", "sci-fi", "futuristic", "playful"]},
+    {"category": "fictional scenario", "query": "a pirate radio station run by grandmothers", "mode": "vibe", "expect": ["hand-drawn", "warm", "rebellious", "nostalgic", "distressed"]},
+
+    {"category": "unexpected combination", "query": "A wedding invitation designed by a death metal band", "mode": "vibe", "expect": ["blackletter", "metal", "elegant", "wedding", "aggressive"]},
+    {"category": "unexpected combination", "query": "If a chainsaw manufacturer launched a perfume", "mode": "vibe", "expect": ["luxurious", "industrial", "heavy", "elegant", "aggressive"]},
+    {"category": "unexpected combination", "query": "An elegant funeral for a disco ball", "mode": "vibe", "expect": ["elegant", "1970s", "serious", "art-deco", "dramatic"]},
+    {"category": "unexpected combination", "query": "a kindergarten run by robots", "mode": "vibe", "expect": ["kids", "rounded", "techno", "sci-fi", "playful", "geometric"]},
+    {"category": "unexpected combination", "query": "a bakery that only opens at 3am for ravers", "mode": "vibe", "expect": ["rave", "warm", "friendly", "food", "rounded", "1990s"]},
+
+    {"category": "cultural reference", "query": "The financial department of a gay underground nightclub", "mode": "vibe", "expect": ["corporate", "rave", "typewriter", "playful", "dramatic"]},
+    {"category": "cultural reference", "query": "a 1920s speakeasy that never closed", "mode": "vibe", "expect": ["art-deco", "1930s", "nostalgic", "distressed", "luxurious"]},
+    {"category": "cultural reference", "query": "a cassette tape found in a 90s skate shop", "mode": "vibe", "expect": ["1990s", "grungy", "graffiti", "punk", "hand-drawn"]},
+    {"category": "cultural reference", "query": "a soviet space program poster for a cat", "mode": "vibe", "expect": ["geometric", "heavy", "sci-fi", "playful", "industrial"]},
+    {"category": "cultural reference", "query": "the opening credits of a 70s detective show", "mode": "vibe", "expect": ["1970s", "mysterious", "heavy", "italic-like", "dramatic"]},
+
+    {"category": "humorous", "query": "What would Comic Sans look like if it went to therapy?", "mode": "vibe", "expect": ["comic", "friendly", "calm", "rounded", "minimal"]},
+    {"category": "humorous", "query": "Something that looks expensive but makes questionable decisions", "mode": "vibe", "expect": ["luxurious", "quirky", "high-contrast", "playful", "elegant"]},
+    {"category": "humorous", "query": "a font that would apologise for interrupting", "mode": "vibe", "expect": ["thin", "friendly", "calm", "minimal", "rounded"]},
+    {"category": "humorous", "query": "a goose that became a CEO", "mode": "vibe", "expect": ["corporate", "aggressive", "quirky", "playful", "serious"]},
+    {"category": "humorous", "query": "the signature of a cat who signs legal documents", "mode": "vibe", "expect": ["script", "handwritten", "playful", "irregular", "signature"]},
+
+    {"category": "contradictory", "query": "Something luxurious without looking corporate", "mode": "vibe", "expect": ["luxurious", "elegant"], "avoid": ["corporate"]},
+    {"category": "contradictory", "query": "brutal but tender", "mode": "vibe", "expect": ["heavy", "aggressive", "romantic", "warm", "rounded"]},
+    {"category": "contradictory", "query": "minimal maximalism for an art gallery", "mode": "vibe", "expect": ["minimal", "heavy", "geometric", "decorative", "sophisticated"]},
+    {"category": "contradictory", "query": "futuristic nostalgia from a past that never happened", "mode": "vibe", "expect": ["futuristic", "nostalgic", "1980s", "1960s", "sci-fi"]},
+    {"category": "contradictory", "query": "a friendly horror movie for toddlers", "mode": "vibe", "expect": ["spooky", "cute", "kids", "rounded", "playful"]},
+
+    {"category": "sensory", "query": "A font that smells like cigarettes and expensive perfume", "mode": "vibe", "expect": ["luxurious", "elegant", "grungy", "distressed", "1950s", "mysterious"]},
+    {"category": "sensory", "query": "what a thunderstorm sounds like at night", "mode": "vibe", "expect": ["dramatic", "aggressive", "irregular", "mysterious", "heavy"]},
+    {"category": "sensory", "query": "the taste of sour candy", "mode": "vibe", "expect": ["playful", "rounded", "cute", "energetic", "irregular"]},
+    {"category": "sensory", "query": "a font that feels like velvet", "mode": "vibe", "expect": ["luxurious", "elegant", "rounded", "romantic", "warm"]},
+    {"category": "sensory", "query": "cold fluorescent light in an empty office at midnight", "mode": "vibe", "expect": ["cold", "minimal", "technical", "monospace", "mysterious"]},
+
+    {"category": "professional branding", "query": "a sustainable fintech startup that wants to feel trustworthy", "mode": "vibe", "expect": ["contemporary", "friendly", "minimal", "sans-serif", "geometric"]},
+    {"category": "professional branding", "query": "a boutique law firm for creative people", "mode": "vibe", "expect": ["serif", "classic", "sophisticated", "elegant", "contemporary"]},
+    {"category": "professional branding", "query": "packaging for an organic oat milk brand with attitude", "mode": "vibe", "expect": ["packaging", "friendly", "rounded", "playful", "heavy"]},
+    {"category": "professional branding", "query": "an independent bookshop that hosts poetry nights, only italic fonts", "mode": "vibe", "expect": ["classic", "elegant", "serif"], "constraints": {"italic": true}},
+    {"category": "professional branding", "query": "a Swedish design studio, must support Swedish, no script", "mode": "vibe", "expect": ["minimal", "contemporary", "sans-serif"], "constraints": {"swedish": true, "exclude": ["script"]}},
+
+    {"category": "refinement", "query": "A font suitable for gay truck drivers from South America", "refine": "More gay, less truck.", "mode": "vibe", "expect": ["playful", "dramatic", "swashes", "decorative"]},
+    {"category": "refinement", "query": "A luxury hotel run by vampires", "refine": "Make it less spooky and more expensive.", "mode": "vibe", "expect": ["luxurious", "elegant", "high-contrast"], "avoid": ["horror"]},
+    {"category": "refinement", "query": "If IKEA opened a nightclub in Berlin", "refine": "Same vibe, but suitable for body text.", "mode": "vibe", "expect": ["body-text", "minimal", "sans-serif"]},
+    {"category": "refinement", "query": "a 1920s speakeasy that never closed", "refine": "Less 1920s, more early 2000s.", "mode": "vibe", "expect": ["y2k", "1990s"]},
+    {"category": "refinement", "query": "a pirate radio station run by grandmothers", "refine": "Keep the rebellious feeling but make it elegant.", "mode": "vibe", "expect": ["elegant", "rebellious"]}
+  ]
+}

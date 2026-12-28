@@ -98,7 +98,7 @@ final class Engine {
         throw Failure.didNotStart(tail)
     }
 
-    static let api = 2
+    static let api = 3
 
     /// A downloaded app's files carry a quarantine flag. Once the person has opened the app,
     /// clear it from the bundled engine so macOS doesn't block its helper processes.
@@ -151,6 +151,10 @@ final class Engine {
         return req
     }
 
+    private func post<T: Decodable>(_ path: String, _ json: [String: Any] = [:], as type: T.Type) async throws -> T {
+        try await send(request(path, method: "POST", json: json), as: type)
+    }
+
     private func send<T: Decodable>(_ req: URLRequest, as: T.Type) async throws -> T {
         let (data, resp) = try await URLSession.shared.data(for: req)
         let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
@@ -165,10 +169,72 @@ final class Engine {
         try await send(request("api/library"), as: Library.self)
     }
 
-    func search(_ text: String, filters: SearchFilters, limit: Int = 5000) async throws -> [FontResult] {
+    func search(_ text: String, filters: SearchFilters, limit: Int = 5000) async throws -> SearchResponse {
         var q = [URLQueryItem(name: "q", value: text), URLQueryItem(name: "limit", value: String(limit))]
         q += filters.queryItems
-        return try await send(request("api/search", query: q), as: SearchResponse.self).results
+        return try await send(request("api/search", query: q), as: SearchResponse.self)
+    }
+
+    // MARK: Vibe Search
+
+    func vibeIntent(_ text: String) async throws -> VibeIntent {
+        try await send(request("api/vibe/intent", query: [URLQueryItem(name: "q", value: text)]), as: VibeIntent.self)
+    }
+
+    func vibeInterpret(_ text: String, filters: SearchFilters, regenerate: Bool = false, requestId: Int) async throws -> VibeResponse {
+        try await post("api/vibe/interpret", ["query": text, "filters": filters.json, "regenerate": regenerate,
+                                              "request_id": requestId], as: VibeResponse.self)
+    }
+
+    func vibeRefine(_ session: String, instruction: String, direction: String?, combine: [String]? = nil,
+                    brief: String? = nil, requestId: Int) async throws -> VibeResponse {
+        var body: [String: Any] = ["session_id": session, "instruction": instruction, "request_id": requestId]
+        if let direction { body["direction"] = direction }
+        if let combine { body["combine"] = combine }
+        if let brief { body["brief"] = brief }
+        return try await post("api/vibe/refine", body, as: VibeResponse.self)
+    }
+
+    func vibeEdit(_ session: String, ops: [[String: Any]], filters: SearchFilters? = nil, requestId: Int) async throws -> VibeResponse {
+        var body: [String: Any] = ["session_id": session, "ops": ops, "request_id": requestId]
+        if let filters { body["filters"] = filters.json }
+        return try await post("api/vibe/search", body, as: VibeResponse.self)
+    }
+
+    func vibeStep(_ action: String, _ session: String, requestId: Int) async throws -> VibeResponse {
+        try await post("api/vibe/\(action)", ["session_id": session, "request_id": requestId], as: VibeResponse.self)
+    }
+
+    func vibeSettings() async throws -> VibeSettings {
+        try await send(request("api/vibe/settings"), as: VibeSettings.self)
+    }
+
+    func setVibeSettings(_ changes: [String: Bool]) async throws -> VibeSettings {
+        try await post("api/vibe/settings", changes, as: VibeSettings.self)
+    }
+
+    func clearVibeCache() async throws {
+        struct R: Decodable { let cleared: Int }
+        _ = try await post("api/vibe/cache/clear", as: R.self)
+    }
+
+    func saveDirectionKeyword(_ session: String, direction: String, word: String) async throws -> Keyword {
+        try await post("api/vibe/keyword", ["session_id": session, "direction": direction, "word": word], as: Keyword.self)
+    }
+
+    // MARK: Tags and keywords
+
+    func vocab() async throws -> Vocab {
+        try await send(request("api/vocab"), as: Vocab.self)
+    }
+
+    func saveKeyword(_ word: String, values: [String]) async throws -> Keyword {
+        try await post("api/keywords", ["word": word, "values": values], as: Keyword.self)
+    }
+
+    func deleteKeyword(_ word: String) async throws {
+        struct R: Decodable { let ok: Bool }
+        _ = try await post("api/keywords/delete", ["word": word], as: R.self)
     }
 
     func family(_ id: Int) async throws -> FamilyDetail {
@@ -244,4 +310,12 @@ struct SearchFilters: Equatable {
     }
 
     var activeCount: Int { [italic, variable, mono, swedish].filter { $0 }.count }
+
+    /// The same filters for a Vibe request body.
+    var json: [String: Any] {
+        var d: [String: Any] = ["italic": italic, "variable": variable, "mono": mono, "swedish": swedish,
+                                "favorites": favorites]
+        if let kind { d["kind"] = kind }
+        return d
+    }
 }

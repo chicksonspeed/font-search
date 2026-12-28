@@ -8,7 +8,7 @@ import sqlite3
 from dataclasses import dataclass, field
 
 from . import db, embed
-from .vocab import FACET_WEIGHT, STOPWORDS, match_query, normalise
+from .vocab import FACET_WEIGHT, STOPWORDS, analyse, normalise
 
 
 @dataclass
@@ -25,6 +25,7 @@ class Filters:
     kind: str | None = None            # a classification value: "serif", "script", ...
     favorites: bool = False
     recent: bool = False               # newest families first (only when not searching)
+    lowercase: bool | None = None      # family has lowercase letters
 
     def sql(self) -> tuple[str, list]:
         w, a = [], []
@@ -44,6 +45,8 @@ class Filters:
             w.append("weight_max >= ?"); a.append(self.min_weight)
         if self.max_weight:
             w.append("weight_min <= ?"); a.append(self.max_weight)
+        if self.lowercase is not None:
+            w.append("has_lowercase = ?"); a.append(int(self.lowercase))
         if self.tagged_only:
             w.append("tagged_at IS NOT NULL")
         if self.kind:
@@ -79,38 +82,49 @@ class Result:
     preview_path: str | None = None
     preview_face_index: int = 0
     favorite: bool = False
+    why: str = ""                       # Vibe Search: which direction and tags it matched
+    directions: list[str] = field(default_factory=list)
 
     def as_dict(self) -> dict:
         return self.__dict__.copy()
 
 
-def parse(text: str) -> tuple[list[str], list[str], list[str]]:
-    """-> (wanted vocabulary values, excluded values, leftover keywords).
+def parse_full(text: str, keywords: dict[str, list[str]] | None = None, known: set[str] | None = None) -> dict:
+    """-> {"values", "excluded", "leftover", "terms"}.
 
     Exclusions: "-script", "not script", "no serif", "without swashes".
     """
     excluded: list[str] = []
 
     def neg(m: re.Match) -> str:
-        vals, _ = match_query(m.group(1))
+        vals = analyse(m.group(1), keywords, known)["values"]
         excluded.extend(vals or [normalise(m.group(1))])
         return " "
 
     text = re.sub(r"(?:^|\s)-([\w-]+)", neg, text)
     text = re.sub(r"\b(?:not|no|without)\s+([\w-]+)", neg, text, flags=re.I)
-    wanted, leftover = match_query(text)
-    wanted = [v for v in wanted if v not in excluded]
-    leftover = [w for w in leftover if w not in STOPWORDS]
-    return wanted, excluded, leftover
+    a = analyse(text, keywords, known)
+    a["values"] = [v for v in a["values"] if v not in excluded]
+    a["leftover"] = [w for w in a["leftover"] if w not in STOPWORDS]
+    a["excluded"] = excluded
+    return a
+
+
+def parse(text: str, keywords: dict[str, list[str]] | None = None,
+          known: set[str] | None = None) -> tuple[list[str], list[str], list[str]]:
+    """-> (wanted vocabulary values, excluded values, leftover keywords)."""
+    a = parse_full(text, keywords, known)
+    return a["values"], a["excluded"], a["leftover"]
 
 
 def _fts(con: sqlite3.Connection, words: list[str]) -> dict[int, float]:
+    words = [w for w in words if w and w not in STOPWORDS]
     if not words:
         return {}
     terms = " OR ".join('"' + w.replace('"', "") + '"*' for w in words)
     try:
         rows = con.execute(
-            "SELECT rowid, bm25(fts, 6.0, 2.0, 1.5, 1.5) AS r FROM fts WHERE fts MATCH ? ORDER BY r LIMIT 200",
+            "SELECT rowid, bm25(fts, 6.0, 2.0, 1.5, 1.5) AS r FROM fts WHERE fts MATCH ? ORDER BY r LIMIT 300",
             (terms,),
         ).fetchall()
     except sqlite3.OperationalError:
@@ -121,10 +135,100 @@ def _fts(con: sqlite3.Connection, words: list[str]) -> dict[int, float]:
     return {r["rowid"]: (r["r"] / best if best else 0.0) for r in rows}  # 1.0 = best match
 
 
-def search(con: sqlite3.Connection, text: str = "", facets: dict[str, list[str]] | None = None,
-           filters: Filters | None = None, limit: int = 40, semantic: bool = True) -> list[Result]:
+@dataclass
+class Index:
+    """Everything ranking needs about the (filtered) library, read once per search."""
+    fams: dict[int, sqlite3.Row]
+    tags: dict[int, dict[str, list[str]]]
+    lookup: dict[int, dict[str, tuple[str, int]]]   # family -> value -> (facet, rank)
+    df: dict[str, int]
+    known_extra: set[str]                           # free-form tags present in the library
+    keywords: dict[str, list[str]]
+
+    @property
+    def n(self) -> int:
+        return max(len(self.fams), 1)
+
+    def idf(self, v: str) -> float:
+        return max(0.15, math.log((self.n + 1) / (self.df.get(v, 0) + 1)))
+
+
+def build_index(con: sqlite3.Connection, filters: Filters | None = None) -> Index:
     filters = filters or Filters()
-    wanted, excluded, leftover = parse(text or "")
+    where, args = filters.sql()
+    fams = {r["id"]: r for r in con.execute(f"SELECT * FROM families WHERE {where}", args)}
+    tag_rows = con.execute(
+        "SELECT family_id, facet, value, rank FROM tags WHERE removed = 0 "
+        "ORDER BY family_id, facet, source = 'manual' DESC, rank"
+    ).fetchall()
+    tags: dict[int, dict[str, list[str]]] = {}
+    lookup: dict[int, dict[str, tuple[str, int]]] = {}
+    known: set[str] = set()
+    for r in tag_rows:
+        if r["facet"] == "extra":
+            known.add(r["value"])
+        if r["family_id"] not in fams or r["facet"] in HIDDEN_FACETS:
+            continue
+        lst = tags.setdefault(r["family_id"], {}).setdefault(r["facet"], [])
+        lst.append(r["value"])
+        lookup.setdefault(r["family_id"], {}).setdefault(r["value"], (r["facet"], len(lst) - 1))
+    df: dict[str, int] = {}
+    for vals in lookup.values():
+        for v in vals:
+            df[v] = df.get(v, 0) + 1
+    return Index(fams=fams, tags=tags, lookup=lookup, df=df, known_extra=known, keywords=db.keywords(con))
+
+
+# Facts the font files themselves prove, used to back up tags that describe them.
+def structural(fam: sqlite3.Row, value: str) -> bool | None:
+    """True/False when the files can confirm or deny a tag value, None when they can't tell."""
+    wmax, wmin = fam["weight_max"] or 400, fam["weight_min"] or 400
+    width = fam["width_class"] or 5
+    checks = {
+        "heavy": wmax >= 700, "bold": wmax >= 700, "fat-face": wmax >= 800, "thin": wmin <= 300,
+        "italic-like": bool(fam["has_italic"]), "monospace": bool(fam["is_mono"]),
+        "typewriter": bool(fam["is_mono"]) or None, "condensed": width <= 4 or None,
+        "extended": width >= 6 or None, "caps-only": (not fam["has_lowercase"]) or None,
+        "dingbat": bool(fam["is_symbol"]),
+    }
+    return checks.get(value)
+
+
+def _result(fid: int, fam: sqlite3.Row, score: float, matched: list[str], idx: Index) -> Result:
+    return Result(
+        id=fid, name=fam["name"], score=round(score, 3), matched=matched, tags=idx.tags.get(fid, {}),
+        description=fam["description"], resembles=fam["resembles"], style_count=fam["style_count"],
+        weight_min=fam["weight_min"], weight_max=fam["weight_max"], has_italic=bool(fam["has_italic"]),
+        is_variable=bool(fam["is_variable"]), tagged=fam["tagged_at"] is not None,
+        specimen=fam["specimen"],
+    )
+
+
+_STYLE_WORDS = {"regular", "bold", "italic", "light", "thin", "black", "medium", "semibold", "heavy",
+                "condensed", "oblique", "book", "roman", "extrabold", "ultralight", "narrow", "display"}
+
+
+def _names_match(q: str, name: str) -> bool:
+    """'helvetica' ~ 'Helvetica Neue'; 'arial bold' ~ 'Arial Unicode MS'; never on style words alone."""
+    if not q:
+        return False
+    if q in name or (len(name) >= 4 and name in q):
+        return True
+    words = [w for w in re.split(r"[\s\-_]+", q) if w and w not in _STYLE_WORDS]
+    if not words or len(words) > 3:
+        return False
+    nwords = set(re.split(r"[\s\-_]+", name))
+    return all(w in nwords for w in words)
+
+
+def search(con: sqlite3.Connection, text: str = "", facets: dict[str, list[str]] | None = None,
+           filters: Filters | None = None, limit: int = 40, semantic: bool = True,
+           info: dict | None = None) -> list[Result]:
+    """Literal search. Pass a dict as `info` to get back what the query was understood as."""
+    filters = filters or Filters()
+    idx = build_index(con, filters)
+    a = parse_full(text or "", idx.keywords, idx.known_extra)
+    wanted, excluded, leftover = a["values"], a["excluded"], a["leftover"]
     # How much each requested value matters: words typed count fully; for an image, the
     # values listed first in each facet are the ones the model was surest about.
     qweight: dict[str, float] = {v: 1.0 for v in wanted}
@@ -135,37 +239,12 @@ def search(con: sqlite3.Connection, text: str = "", facets: dict[str, list[str]]
                 qweight[v] = max(qweight.get(v, 0.0), 1.0 / (1 + 0.25 * i))
                 if v not in wanted:
                     wanted.append(v)
-    broad = bool(facets) or len(wanted) >= 3
-
-    where, args = filters.sql()
-    fams = {r["id"]: r for r in con.execute(f"SELECT * FROM families WHERE {where}", args)}
-    if not fams:
+    if info is not None:
+        info.update({"values": list(wanted), "excluded": excluded, "leftover": leftover, "terms": a["terms"]})
+    if not idx.fams:
         return []
 
-    tag_rows = con.execute(
-        "SELECT family_id, facet, value, rank FROM tags WHERE removed = 0 "
-        "ORDER BY family_id, facet, source = 'manual' DESC, rank"
-    ).fetchall()
-    tags: dict[int, dict[str, list[str]]] = {}
-    lookup: dict[int, dict[str, tuple[str, int]]] = {}
-    for r in tag_rows:
-        if r["family_id"] not in fams:
-            continue
-        if r["facet"] in HIDDEN_FACETS:
-            continue
-        lst = tags.setdefault(r["family_id"], {}).setdefault(r["facet"], [])
-        lst.append(r["value"])
-        lookup.setdefault(r["family_id"], {}).setdefault(r["value"], (r["facet"], len(lst) - 1))
-
-    # Common tags ("display", "headline") say little; rare ones ("dripping") say a lot.
-    df: dict[str, int] = {}
-    for vals in lookup.values():
-        for v in vals:
-            df[v] = df.get(v, 0) + 1
-    n = max(len(fams), 1)
-    idf = {v: max(0.15, math.log((n + 1) / (df.get(v, 0) + 1))) for v in wanted}
-
-    kw = _fts(con, leftover)
+    kw = _fts(con, leftover + [t for t in a["terms"] if " " not in t])
     sims: dict[int, float] = {}
     if semantic and text.strip() and embed.available():
         raw = embed.similarities(con, text)
@@ -175,33 +254,31 @@ def search(con: sqlite3.Connection, text: str = "", facets: dict[str, list[str]]
 
     results: list[Result] = []
     browsing = not wanted and not leftover and not text.strip()
-    for fid, fam in fams.items():
-        mine = lookup.get(fid, {})
+    q_n = normalise(text or "")
+    for fid, fam in idx.fams.items():
+        mine = idx.lookup.get(fid, {})
         if any(v in mine for v in excluded):
             continue
         score, matched = 0.0, []
         for v in wanted:
             if v in mine:
                 facet, rank = mine[v]
-                score += FACET_WEIGHT.get(facet, 1.0) / (1 + 0.35 * rank) * idf[v] * qweight.get(v, 1.0)
+                score += FACET_WEIGHT.get(facet, 1.0) / (1 + 0.35 * rank) * idx.idf(v) * qweight.get(v, 1.0)
                 matched.append(v)
+            if structural(fam, v):
+                score += 0.6 * qweight.get(v, 1.0)
         if fid in kw:
             score += 2.5 * kw[fid]
         if fid in sims:
             score += 2.0 * sims[fid] ** 2
-        name_n = normalise(fam["name"])
-        q_n = normalise(text or "")
-        if q_n and (q_n in name_n or name_n in q_n):
+        named = _names_match(q_n, normalise(fam["name"]))
+        if named:
             score += 6.0
         if not browsing and score <= 0:
             continue
-        results.append(Result(
-            id=fid, name=fam["name"], score=round(score, 3), matched=matched, tags=tags.get(fid, {}),
-            description=fam["description"], resembles=fam["resembles"], style_count=fam["style_count"],
-            weight_min=fam["weight_min"], weight_max=fam["weight_max"], has_italic=bool(fam["has_italic"]),
-            is_variable=bool(fam["is_variable"]), tagged=fam["tagged_at"] is not None,
-            specimen=fam["specimen"],
-        ))
+        if not browsing and not matched and fid not in kw and fid not in sims and not named:
+            continue  # only metadata agreed (e.g. "has a bold"): not a match on its own
+        results.append(_result(fid, fam, score, matched, idx))
     if browsing:
         if filters.recent:
             results.sort(key=lambda r: -r.id)
@@ -209,11 +286,14 @@ def search(con: sqlite3.Connection, text: str = "", facets: dict[str, list[str]]
             results.sort(key=lambda r: r.name.lower())
     else:
         results.sort(key=lambda r: (-r.score, r.name.lower()))
-        if broad and results:
-            # Many requested values: keep only fonts reasonably close to the best match,
-            # instead of every font that shares one common tag.
-            cutoff = results[0].score * 0.45
+        if results and (facets or len(wanted) >= 3):
+            # Many requested values: keep fonts reasonably close to the best match instead
+            # of every font that shares one common tag. Pictures name many values, so they
+            # get the stricter cut.
+            cutoff = results[0].score * (0.45 if facets else 0.2)
             results = [r for r in results if r.score >= cutoff]
+    if info is not None:
+        info["unknown"] = [w for w in leftover if not _fts(con, [w])]
     results = results[:limit]
     _attach_preview_styles(con, results)
     return results

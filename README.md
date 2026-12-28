@@ -32,7 +32,9 @@ Font Search finds fonts on your Mac. You type words that describe the font that 
 
 You can also give Font Search a picture. Font Search then finds fonts that look like the letters in the picture.
 
-Font Search uses an AI (Claude) one time to look at each font. The AI writes words that describe each font. After that, the search uses only your Mac.
+Font Search uses an AI (Claude) one time to look at each font. The AI writes words that describe each font. After that, the usual search uses only your Mac.
+
+You can also describe a world, for example "a luxury hotel run by vampires". Then the AI tells Font Search what the letters in that world look like (section 6, "Describe a world").
 
 Font Search does not change your fonts. It only reads them.
 
@@ -103,9 +105,70 @@ Each result shows a sample of the font. To change the sample text, type in the "
 - Shapes: condensed, rounded, heavy, thin, outline, dripping, hand-drawn.
 - Names: type "like" and the name of a famous font, for example "like Futura".
 
+Font Search also knows approximately 800 usual words, for example "weird", "pastel", "vampire" or "truck". It changes them into the tags above.
+
+To see all of the tags and how many fonts have each tag, click "Browse tags" at the bottom left of the window. Or push Command, Shift and T. Click a tag to search for it.
+
 To remove a type of font from the results, put a minus sign before the word. For example, "elegant -script" shows elegant fonts that are not script fonts.
 
 To show only some fonts, use the list on the left side (for example "Script" or "Favorites"), or the "Filters" button.
+
+### Teach Font Search a word
+
+You can give a word of your own to Font Search. The word then means some tags, for all of your fonts. Font Search does not use the AI for this, and it does not describe your fonts again.
+
+1. Click "Browse tags".
+2. Click "New Keyword".
+3. Type the word, for example "pastel".
+4. Click the tags that the word means, for example "cute", "dreamy" and "rounded".
+5. Click "Save".
+
+When a search has no results, Font Search shows the words that it does not know. Click "Teach" to give a meaning to the word.
+
+### Describe a world (Vibe Search)
+
+You can describe a person, a place, a story or a feeling. You do not have to know words about letters. Examples:
+
+- A luxury hotel run by vampires
+- If IKEA opened a nightclub in Berlin
+- A wedding invitation designed by a death metal band
+- Something luxurious without looking corporate
+
+Above the results, select one of the three search modes:
+
+| Mode | What it does |
+| --- | --- |
+| Auto | Usual searches stay on your Mac. When you describe a world and push Return, Font Search uses Vibe Search. |
+| Literal | Font Search finds only the tags in your words. It does not send anything. |
+| Vibe | When you push Return, Font Search always uses Vibe Search. |
+
+To use Vibe Search:
+
+1. Type the description in the search box.
+2. Push Return.
+3. The first time, Font Search tells you which data it sends. Read it, then click "Use Vibe Search".
+
+Vibe Search shows "How I interpreted your search". This is a short creative brief, and the tags that Font Search uses. Below it, there are three directions. Each direction is a different interpretation, with its own results. "All matches" shows the best results from all three directions. Each font has one line that tells why it matches.
+
+To change the search:
+
+- To change how important a tag is, click the tag, then click "Essential", "Strong", "Some" or "A little".
+- To remove fonts that have a tag, click the tag, then click "Don't Want This".
+- To keep a tag when you refine the search, click the tag, then click "Lock".
+- To remove a tag, click the tag, then click "Remove". To add a tag, click "Add".
+- To change the search with words, type in the "Refine" box and push Return. For example: "make it more expensive", "less 1970s" or "same vibe, but for body text".
+- To change the brief, click "Edit", change the text, then click "Apply".
+- To get three new directions, click "Regenerate".
+- To undo a change, click the undo arrow. To go back to the first interpretation, click "Original".
+- To go back to a usual search, click "Search literally".
+
+Changes to tags occur on your Mac and are immediate. "Refine", "Apply" and "Regenerate" send a new request to the AI.
+
+To keep a direction as a word of your own, right-click the name of the direction, then click "Save as Keyword".
+
+NOTE: Vibe Search sends your search text to Anthropic. It does not send your font files, your font names or your folders. Usual searches do not leave your Mac. Each Vibe Search costs a small quantity of money on your API key.
+
+To stop Vibe Search, open Settings and set "Vibe Search" to off.
 
 ### Search with a picture
 
@@ -148,8 +211,12 @@ To add a font folder:
 | Your Mac does not open Font Search. | Do the procedure "If your Mac does not open Font Search" in section 4. |
 | Font Search says "This API key doesn't work". | Make sure that you copied all of the key. Make sure that your Anthropic account has money (section 3, step 3). |
 | Search by picture does not work. | Add your API key in Settings, in "Claude". |
-| The search shows no results. | Use fewer words. Or use a different word with the same meaning. |
-| A font shows in a plain font, not in its own font. | The font file has a problem. Font Search cannot show that font. |
+| The search shows no results. | Use fewer words, or a different word with the same meaning. Click "Browse tags" to see the words that Font Search knows. Or teach the word to Font Search (section 6). |
+| Vibe Search says "Can't reach Anthropic". | Make sure that your Mac has an internet connection, then click "Try Again". Font Search shows usual results while there is a problem. |
+| Vibe Search says that a requirement stops all results. | Remove that requirement from the search, for example "only variable fonts". |
+| Vibe Search does not start when you push Return. | Make sure that the mode is "Auto" or "Vibe". In "Auto", Font Search uses Vibe Search only when you describe a world. In "Vibe", it always does. |
+| Many fonts show in a plain font, not in their own font. | macOS can ask if Font Search can read the folder with the fonts, for example "Downloads". Click "Allow". |
+| One font shows in a plain font, not in its own font. | The font file has a problem. Font Search cannot show that font. |
 | A font that you know is missing. | Make sure that the font is installed, or that its folder is in Settings, in "Font folders". Then push Command and R. |
 | The AI describes a font incorrectly. | Change the words for that font (section 6). |
 

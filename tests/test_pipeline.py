@@ -228,4 +228,4 @@ def test_folders_and_key_api(env, tmp_path, monkeypatch):
     assert not any(f["resolved"] == str(extra) for f in after)
     assert c.post("/api/folders", json={"add": [str(tmp_path / "missing")]}, headers=h).status_code == 400
     assert c.post("/api/key", json={"key": ""}, headers=h).status_code == 400
-    assert c.get("/api/library").json()["api"] == 2
+    assert c.get("/api/library").json()["api"] == 3

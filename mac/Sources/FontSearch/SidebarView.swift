@@ -49,6 +49,10 @@ private struct StatusFooter: View {
             } else if let lib = model.library {
                 Text(lib.refresh.message.isEmpty ? "\(lib.total) families · up to date" : lib.refresh.message)
             }
+            Button { model.showTags = true } label: { Label("Browse tags", systemImage: "tag") }
+                .buttonStyle(.borderless)
+                .foregroundStyle(Theme.muted)
+                .help("Every searchable tag, and your own keywords")
         }
         .font(.system(size: 11))
         .foregroundStyle(Theme.muted)

@@ -26,6 +26,9 @@ font_dirs = [
 tag_model = "claude-haiku-5-5"
 image_model = "claude-sonnet-5-5"
 
+# Claude model that turns Vibe Search descriptions into creative directions.
+vibe_model = "claude-sonnet-5-5"
+
 # Sample sentence shown in previews.
 preview_text = "The quick brown fox jumps over the lazy dog"
 
@@ -51,6 +54,7 @@ class Config:
     font_dirs: list[Path] = field(default_factory=list)
     tag_model: str = "claude-haiku-5-5"
     image_model: str = "claude-sonnet-5-5"
+    vibe_model: str = "claude-sonnet-5-5"
     preview_text: str = "The quick brown fox jumps over the lazy dog"
     port: int = 5791
 
@@ -79,6 +83,7 @@ def load(home: Path | None = None) -> Config:
         font_dirs=[Path(p).expanduser() for p in raw.get("font_dirs", [])],
         tag_model=raw.get("tag_model", "claude-haiku-5-5"),
         image_model=raw.get("image_model", "claude-sonnet-5-5"),
+        vibe_model=raw.get("vibe_model", raw.get("image_model", "claude-sonnet-5-5")),
         preview_text=raw.get("preview_text", Config.preview_text),
         port=int(raw.get("port", 5791)),
     )
